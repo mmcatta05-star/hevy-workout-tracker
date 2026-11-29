@@ -10,6 +10,8 @@ const App = {
   workoutTimerInterval: null,
   activeExercisePickerContext: null, // "editor" o "active_workout"
   pickerMuscleFilter: "Tutti",
+  pickerEquipmentFilter: "Tutti",
+  pickerBrandFilter: "Tutti",
   finishSummaryData: null,
   currentEditorExercises: [],
 
@@ -247,6 +249,10 @@ const App = {
 
     container.innerHTML = this.currentEditorExercises.map((ex, exIdx) => {
       const mGroup = detectMuscleGroup(ex.name);
+      const exMeta = this.getExerciseMeta(ex.name);
+      const brandBadge = (exMeta && exMeta.brand === "Panatta")
+        ? `<span class="brand-badge-panatta">Panatta</span>`
+        : "";
       const setsHtml = (ex.sets || []).map((s, sIdx) => `
         <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 6px;">
           <span style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted); width: 20px;">S${sIdx + 1}</span>
@@ -267,7 +273,9 @@ const App = {
               </button>
               <div>
                 <strong style="font-size: 0.95rem;">${this.escapeHtml(ex.name)}</strong>
-                <div style="font-size: 0.72rem; color: var(--accent-blue); font-weight: 600;">${mGroup}</div>
+                <div style="display: flex; align-items: center; gap: 6px; font-size: 0.72rem; color: var(--accent-blue); font-weight: 600;">
+                  <span>${mGroup}</span>${brandBadge}
+                </div>
               </div>
             </div>
             <button type="button" class="icon-btn" style="color: var(--accent-red);" onclick="App.removeEditorExercise(${exIdx})">
@@ -552,6 +560,10 @@ const App = {
 
       const suggestion = Store.getProgressiveOverloadSuggestion(ex.name, ex.sets);
       const mGroup = detectMuscleGroup(ex.name);
+      const exMeta = this.getExerciseMeta(ex.name);
+      const brandBadge = (exMeta && exMeta.brand === "Panatta")
+        ? `<span class="brand-badge-panatta">Panatta</span>`
+        : "";
       const prBadgesHtml = this.generatePRBadgesHtml(ex.name, ex.sets, exIdx);
 
       const setsRows = (ex.sets || []).map((s, sIdx) => {
@@ -607,6 +619,7 @@ const App = {
                 
                 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 2px;">
                   <span class="exercise-category-pill">${mGroup}</span>
+                  ${brandBadge}
                   <span style="font-size: 0.75rem; color: var(--text-muted);">
                     Recupero: <strong style="color: var(--accent-blue); cursor: pointer;" onclick="App.editExerciseRest(${exIdx})">${ex.restSeconds || 90}s</strong>
                   </span>
@@ -925,16 +938,70 @@ const App = {
     this.showToast("Ottimo lavoro! Allenamento registrato con successo.");
   },
 
-  // ================= 4. SELETTORE ESERCIZI (LIBRERIA 90+ E AUTOCOMPLETAMENTO) =================
+  // ================= 4. SELETTORE ESERCIZI (LIBRERIA 115+ E PANATTA) =================
+  getExerciseMeta(name = "") {
+    if (!name || typeof DEFAULT_EXERCISES === "undefined") return null;
+    const target = name.trim().toLowerCase();
+    return DEFAULT_EXERCISES.find(e =>
+      e.name.toLowerCase() === target ||
+      (e.nameIt && e.nameIt.toLowerCase() === target) ||
+      (e.nameEn && e.nameEn.toLowerCase() === target)
+    ) || null;
+  },
+
   bindExercisePickerFilters() {
     const filterContainer = document.getElementById("picker-muscle-filter");
-    if (!filterContainer) return;
+    if (filterContainer) {
+      filterContainer.querySelectorAll(".filter-chip").forEach(chip => {
+        chip.addEventListener("click", () => {
+          filterContainer.querySelectorAll(".filter-chip").forEach(c => c.classList.remove("active"));
+          chip.classList.add("active");
+          this.pickerMuscleFilter = chip.getAttribute("data-group") || "Tutti";
+          const searchInput = document.getElementById("search-exercise-input");
+          this.renderPickerExercises(searchInput ? searchInput.value : "");
+        });
+      });
+    }
 
-    filterContainer.querySelectorAll(".filter-chip").forEach(chip => {
+    this.bindEquipmentFilterChips();
+  },
+
+  bindEquipmentFilterChips() {
+    const container = document.getElementById("picker-equipment-filter");
+    if (!container) return;
+
+    const eqChips = container.querySelectorAll(".filter-chip[data-equipment]");
+    const brandChips = container.querySelectorAll(".filter-chip[data-brand]");
+
+    eqChips.forEach(chip => {
       chip.addEventListener("click", () => {
-        filterContainer.querySelectorAll(".filter-chip").forEach(c => c.classList.remove("active"));
+        const selectedEq = chip.dataset.equipment || "Tutti";
+        // Se "Tutti" è già selezionato ma il filtro brand è attivo, azzera anche il filtro brand
+        if (selectedEq === "Tutti" && this.pickerEquipmentFilter === "Tutti" && this.pickerBrandFilter !== "Tutti") {
+          this.pickerBrandFilter = "Tutti";
+          brandChips.forEach(b => b.classList.remove("active"));
+        }
+        eqChips.forEach(c => c.classList.remove("active"));
         chip.classList.add("active");
-        this.pickerMuscleFilter = chip.getAttribute("data-group") || "Tutti";
+        this.pickerEquipmentFilter = selectedEq;
+
+        const searchInput = document.getElementById("search-exercise-input");
+        this.renderPickerExercises(searchInput ? searchInput.value : "");
+      });
+    });
+
+    brandChips.forEach(chip => {
+      chip.addEventListener("click", () => {
+        const brand = chip.dataset.brand || "Tutti";
+        if (this.pickerBrandFilter === brand) {
+          this.pickerBrandFilter = "Tutti";
+          chip.classList.remove("active");
+        } else {
+          this.pickerBrandFilter = brand;
+          brandChips.forEach(b => b.classList.remove("active"));
+          chip.classList.add("active");
+        }
+
         const searchInput = document.getElementById("search-exercise-input");
         this.renderPickerExercises(searchInput ? searchInput.value : "");
       });
@@ -959,6 +1026,16 @@ const App = {
       });
     }
 
+    this.pickerEquipmentFilter = "Tutti";
+    this.pickerBrandFilter = "Tutti";
+    const eqContainer = document.getElementById("picker-equipment-filter");
+    if (eqContainer) {
+      eqContainer.querySelectorAll(".filter-chip").forEach(c => {
+        if (c.dataset.equipment === "Tutti") c.classList.add("active");
+        else c.classList.remove("active");
+      });
+    }
+
     this.renderPickerExercises("");
     modal.classList.add("open");
 
@@ -974,32 +1051,49 @@ const App = {
 
     const q = query.trim().toLowerCase();
     const groupFilter = this.pickerMuscleFilter;
+    const equipmentFilter = this.pickerEquipmentFilter;
+    const brandFilter = this.pickerBrandFilter;
 
     const filtered = DEFAULT_EXERCISES.filter(ex => {
       // Filtro per gruppo muscolare
       if (groupFilter !== "Tutti" && ex.muscleGroup !== groupFilter) {
         return false;
       }
-      // Filtro per ricerca testuale bilingue
+      // Filtro per tipo di attrezzatura
+      if (equipmentFilter !== "Tutti" && ex.equipmentType !== equipmentFilter) {
+        return false;
+      }
+      // Filtro per brand (es. Panatta)
+      if (brandFilter !== "Tutti" && ex.brand !== brandFilter) {
+        return false;
+      }
+      // Filtro per ricerca testuale bilingue e metadati macchinario
       if (!q) return true;
       return (
         ex.name.toLowerCase().includes(q) ||
         (ex.nameIt && ex.nameIt.toLowerCase().includes(q)) ||
         (ex.nameEn && ex.nameEn.toLowerCase().includes(q)) ||
         (ex.category && ex.category.toLowerCase().includes(q)) ||
-        (ex.muscleGroup && ex.muscleGroup.toLowerCase().includes(q))
+        (ex.muscleGroup && ex.muscleGroup.toLowerCase().includes(q)) ||
+        (ex.brand && ex.brand.toLowerCase().includes(q)) ||
+        (ex.line && ex.line.toLowerCase().includes(q))
       );
     });
 
     if (subtitleEl) {
-      subtitleEl.textContent = `${filtered.length} esercizi trovati ${groupFilter !== 'Tutti' ? 'in ' + groupFilter : ''}`;
+      const activeFilters = [];
+      if (groupFilter !== "Tutti") activeFilters.push(groupFilter);
+      if (equipmentFilter === "plate-loaded") activeFilters.push("Carico libero");
+      else if (equipmentFilter === "selectorized") activeFilters.push("Pacco pesi");
+      if (brandFilter !== "Tutti") activeFilters.push(brandFilter);
+      subtitleEl.textContent = `${filtered.length} esercizi trovati${activeFilters.length ? " (" + activeFilters.join(" • ") + ")" : ""}`;
     }
 
     if (filtered.length === 0) {
       listEl.innerHTML = `
         <div style="padding: 24px 16px; color: var(--text-muted); text-align: center;">
-          <p style="margin-bottom: 8px;">Nessun esercizio trovato per "${this.escapeHtml(query)}".</p>
-          <p style="font-size: 0.8rem;">Puoi crearlo subito usando il campo personalizzato sopra!</p>
+          <p style="margin-bottom: 8px;">Nessun esercizio trovato${query ? ' per "' + this.escapeHtml(query) + '"' : ''}.</p>
+          <p style="font-size: 0.8rem;">Prova a cambiare i filtri o crealo subito usando il campo personalizzato sopra!</p>
         </div>
       `;
       return;
@@ -1007,23 +1101,46 @@ const App = {
 
     listEl.innerHTML = filtered.map(ex => {
       const mGroup = ex.muscleGroup || detectMuscleGroup(ex.name);
+      const isPanatta = ex.brand === "Panatta";
+      const eqLabel = ex.equipmentType === "plate-loaded"
+        ? "Carico libero"
+        : (ex.equipmentType === "selectorized" ? "Pacco pesi" : "");
+
+      let thumbHtml = "";
+      if (ex.image) {
+        thumbHtml = `<img src="${this.escapeHtml(ex.image)}" alt="${this.escapeHtml(ex.nameIt || ex.name)}" class="machine-thumb" loading="lazy" onerror="fallbackIcon(this, '${this.escapeHtml(ex.iconType || "press")}')">`;
+      } else if (ex.iconType) {
+        thumbHtml = Anatomy.getMachineIcon(ex.iconType, 34, 34);
+      } else {
+        thumbHtml = Anatomy.getSvg(mGroup, 34, 40, ex.name);
+      }
+
+      const brandBadgeHtml = isPanatta
+        ? `<span class="brand-badge-panatta">Panatta</span>`
+        : "";
+      const machineMetaParts = [ex.line, eqLabel].filter(Boolean).join(" • ");
+
       return `
         <div class="card" style="display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; margin-bottom: 8px; cursor: pointer;" onclick="App.selectExerciseFromPicker('${this.escapeHtml(ex.name)}', ${ex.defaultRest})">
           <div style="display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1;">
             <button type="button" class="anatomy-thumb-btn" onclick="event.stopPropagation(); Anatomy.openModal('${this.escapeHtml(ex.name)}', '${mGroup}')" title="Visualizza anatomia">
-              ${Anatomy.getSvg(mGroup, 34, 40, ex.name)}
+              ${thumbHtml}
             </button>
             <div style="min-width: 0; flex: 1;">
-              <div style="font-weight: 700; font-size: 0.92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                ${this.escapeHtml(ex.nameIt || ex.name)}
+              <div style="display: flex; align-items: center; gap: 6px; min-width: 0;">
+                <span style="font-weight: 700; font-size: 0.92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                  ${this.escapeHtml(ex.nameIt || ex.name)}
+                </span>
+                ${brandBadgeHtml}
               </div>
               <div class="picker-item-sub">
                 ${ex.nameEn ? `<span style="color: var(--text-secondary);">${this.escapeHtml(ex.nameEn)}</span> • ` : ''}
+                ${machineMetaParts ? `<span style="color: var(--text-secondary);">${this.escapeHtml(machineMetaParts)}</span> • ` : ''}
                 <span style="color: var(--accent-blue); font-weight: 600;">${mGroup}</span> • ${ex.defaultRest}s
               </div>
             </div>
           </div>
-          <button type="button" class="btn btn-secondary btn-sm" style="margin-left: 8px;">+ Scegli</button>
+          <button type="button" class="btn btn-secondary btn-sm" style="margin-left: 8px; flex-shrink: 0;">+ Scegli</button>
         </div>
       `;
     }).join("");
@@ -1342,3 +1459,16 @@ const App = {
 document.addEventListener("DOMContentLoaded", () => {
   App.init();
 });
+
+/**
+ * Fallback automatico quando la miniatura immagine di un macchinario Panatta non è disponibile
+ */
+function fallbackIcon(imgElem, iconType) {
+  if (!imgElem || !imgElem.parentElement) return;
+  const parent = imgElem.parentElement;
+  imgElem.onerror = null;
+  imgElem.remove();
+  if (typeof Anatomy !== "undefined" && typeof Anatomy.getMachineIcon === "function") {
+    parent.insertAdjacentHTML("afterbegin", Anatomy.getMachineIcon(iconType || "press", 34, 34));
+  }
+}

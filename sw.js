@@ -3,7 +3,7 @@
  * Gestisce caching offline per installazione PWA
  */
 
-const CACHE_NAME = "hevy-gym-v2";
+const CACHE_NAME = "hevy-gym-v3";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
@@ -20,12 +20,58 @@ const ASSETS_TO_CACHE = [
   "./icons/icon-512.png"
 ];
 
+const MACHINE_ASSETS = [
+  "./machines/panatta-pl-chest-press.webp",
+  "./machines/panatta-pl-incline-chest-press.webp",
+  "./machines/panatta-pl-decline-chest-press.webp",
+  "./machines/panatta-sel-chest-press.webp",
+  "./machines/panatta-sel-pec-fly-rear-delt.webp",
+  "./machines/panatta-sel-pectoral-machine.webp",
+  "./machines/panatta-pl-lat-pulldown.webp",
+  "./machines/panatta-pl-high-row.webp",
+  "./machines/panatta-pl-row.webp",
+  "./machines/panatta-pl-tbar-row.webp",
+  "./machines/panatta-sel-lat-pulldown.webp",
+  "./machines/panatta-sel-low-row.webp",
+  "./machines/panatta-sel-vertical-row.webp",
+  "./machines/panatta-pendulum-squat.webp",
+  "./machines/panatta-super-squat.webp",
+  "./machines/panatta-pl-hack-squat.webp",
+  "./machines/panatta-pl-leg-press-45.webp",
+  "./machines/panatta-pl-lying-leg-curl.webp",
+  "./machines/panatta-pl-hip-thrust.webp",
+  "./machines/panatta-sel-horizontal-leg-press.webp",
+  "./machines/panatta-sel-leg-extension.webp",
+  "./machines/panatta-sel-lying-leg-curl.webp",
+  "./machines/panatta-sel-seated-leg-curl.webp",
+  "./machines/panatta-sel-abductor-adductor.webp",
+  "./machines/panatta-pl-shoulder-press.webp",
+  "./machines/panatta-sel-shoulder-press.webp",
+  "./machines/panatta-sel-lateral-raise.webp",
+  "./machines/panatta-sel-arm-machine.webp"
+];
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(ASSETS_TO_CACHE).catch(err => {
-        console.warn("Alcuni file non sono stati pre-caricati nella cache:", err);
-      });
+    caches.open(CACHE_NAME).then(async (cache) => {
+      try {
+        await cache.addAll(ASSETS_TO_CACHE);
+      } catch (err) {
+        console.warn("Alcuni file core non sono stati pre-caricati nella cache:", err);
+      }
+      // Pre-cache best-effort delle immagini dei macchinari /machines/ (se presenti sul server)
+      await Promise.allSettled(
+        MACHINE_ASSETS.map(async (assetUrl) => {
+          try {
+            const res = await fetch(assetUrl);
+            if (res && res.ok) {
+              await cache.put(assetUrl, res);
+            }
+          } catch (_) {
+            // Immagine opzionale assente: gestita da fallbackIcon SVG nell'app
+          }
+        })
+      );
     })
   );
   self.skipWaiting();
@@ -52,25 +98,50 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) {
-        return cachedResponse;
-      }
-      return fetch(event.request).then((networkResponse) => {
-        // Se la richiesta va a buon fine, salvala in cache per il futuro
-        if (networkResponse && networkResponse.status === 200) {
-          const responseToCache = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseToCache);
-          });
+  const reqUrl = new URL(event.request.url);
+  const isSameOrigin = reqUrl.origin === self.location.origin;
+  const isMachineOrIcon =
+    isSameOrigin &&
+    (reqUrl.pathname.startsWith("/machines/") || reqUrl.pathname.startsWith("/icons/"));
+
+  if (isMachineOrIcon) {
+    // Cache-First per miniature macchinari /machines/ e icone PWA
+    event.respondWith(
+      caches.match(event.request).then((cachedResponse) => {
+        if (cachedResponse) {
+          return cachedResponse;
         }
-        return networkResponse;
-      }).catch(() => {
-        // In caso di errore di rete (offline), restituisci index.html per richieste di navigazione
+        return fetch(event.request).then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const responseToCache = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(event.request, responseToCache);
+            });
+          }
+          return networkResponse;
+        }).catch(() => Response.error());
+      })
+    );
+    return;
+  }
+
+  // Network-First per HTML/CSS/JS dell'app con fallback automatico offline in cache
+  event.respondWith(
+    fetch(event.request).then((networkResponse) => {
+      if (networkResponse && networkResponse.status === 200 && isSameOrigin) {
+        const responseToCache = networkResponse.clone();
+        caches.open(CACHE_NAME).then((cache) => {
+          cache.put(event.request, responseToCache);
+        });
+      }
+      return networkResponse;
+    }).catch(() => {
+      return caches.match(event.request).then((cachedResponse) => {
+        if (cachedResponse) return cachedResponse;
         if (event.request.mode === "navigate") {
           return caches.match("./index.html");
         }
+        return Response.error();
       });
     })
   );

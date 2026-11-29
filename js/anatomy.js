@@ -289,13 +289,129 @@ const Anatomy = {
     const secondaryEl = document.getElementById("anatomy-modal-secondary");
     const tipsEl = document.getElementById("anatomy-modal-tips");
 
+    const matchedEx = (typeof DEFAULT_EXERCISES !== "undefined" && Array.isArray(DEFAULT_EXERCISES))
+      ? DEFAULT_EXERCISES.find(e => e.name === exerciseName || e.nameIt === exerciseName || e.nameEn === exerciseName)
+      : null;
+
+    const primaryText = (matchedEx && matchedEx.primaryMuscles) ? matchedEx.primaryMuscles : info.primary;
+    const secondaryText = (matchedEx && Array.isArray(matchedEx.secondaryMuscles) && matchedEx.secondaryMuscles.length > 0)
+      ? matchedEx.secondaryMuscles.join(", ")
+      : info.secondary;
+
+    let groupLabel = `Focus: ${info.name}`;
+    if (matchedEx && matchedEx.brand) {
+      const eqLabel = matchedEx.equipmentType === "plate-loaded"
+        ? "Carico libero"
+        : (matchedEx.equipmentType === "selectorized" ? "Pacco pesi" : "");
+      const extraMeta = [matchedEx.brand, matchedEx.line, eqLabel].filter(Boolean).join(" • ");
+      if (extraMeta) groupLabel = `${info.name} • ${extraMeta}`;
+    }
+
     if (exTitleEl) exTitleEl.textContent = exerciseName || info.name;
-    if (groupEl) groupEl.textContent = `Focus: ${info.name}`;
+    if (groupEl) groupEl.textContent = groupLabel;
     if (svgWrap) svgWrap.innerHTML = this.getSvg(group, 140, 168, exerciseName);
-    if (primaryEl) primaryEl.textContent = info.primary;
-    if (secondaryEl) secondaryEl.textContent = info.secondary;
+    if (primaryEl) primaryEl.textContent = primaryText;
+    if (secondaryEl) secondaryEl.textContent = secondaryText;
     if (tipsEl) tipsEl.textContent = info.tips;
 
     modal.classList.add("open");
+  },
+
+  /**
+   * Genera una miniatura SVG geometrica dell'attrezzo Panatta in stile Hevy
+   * (usata come fallback automatico quando l'immagine .webp non è presente)
+   */
+  getMachineIcon(iconType = "press", width = 34, height = 34) {
+    const stroke = "#60a5fa";
+    const accent = "#3b82f6";
+    const frame = "#52525b";
+    const wrap = (inner) => `
+      <svg class="machine-svg" width="${width}" height="${height}" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+        <rect width="64" height="64" rx="10" fill="#141417" stroke="#27272a" stroke-width="2"/>
+        ${inner}
+      </svg>`;
+
+    const icons = {
+      press: wrap(`
+        <line x1="16" y1="48" x2="48" y2="48" stroke="${frame}" stroke-width="3" stroke-linecap="round"/>
+        <rect x="24" y="34" width="16" height="10" rx="2" fill="#27272a" stroke="${frame}" stroke-width="2"/>
+        <path d="M18 18 L24 30 M46 18 L40 30 M14 22 H22 M42 22 H50" stroke="${stroke}" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="16" cy="22" r="3" fill="${accent}"/>
+        <circle cx="48" cy="22" r="3" fill="${accent}"/>
+      `),
+      "incline-press": wrap(`
+        <line x1="14" y1="50" x2="50" y2="50" stroke="${frame}" stroke-width="3" stroke-linecap="round"/>
+        <path d="M22 46 L34 28" stroke="${frame}" stroke-width="4" stroke-linecap="round"/>
+        <path d="M26 16 L40 30 M40 16 L50 26" stroke="${stroke}" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="26" cy="16" r="3.5" fill="${accent}"/>
+        <circle cx="48" cy="24" r="3.5" fill="${accent}"/>
+      `),
+      "pec-fly": wrap(`
+        <line x1="32" y1="14" x2="32" y2="50" stroke="${frame}" stroke-width="3" stroke-linecap="round"/>
+        <path d="M14 28 Q22 18 32 24 Q42 18 50 28" fill="none" stroke="${stroke}" stroke-width="3" stroke-linecap="round"/>
+        <path d="M16 32 Q24 44 32 38 Q40 44 48 32" fill="none" stroke="${accent}" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="15" cy="30" r="3" fill="${stroke}"/>
+        <circle cx="49" cy="30" r="3" fill="${stroke}"/>
+      `),
+      pulldown: wrap(`
+        <path d="M18 14 H46 M32 14 V24" stroke="${frame}" stroke-width="3" stroke-linecap="round"/>
+        <path d="M16 24 Q32 29 48 24" fill="none" stroke="${stroke}" stroke-width="3.5" stroke-linecap="round"/>
+        <path d="M32 32 V48 M26 42 L32 48 L38 42" fill="none" stroke="${accent}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      `),
+      row: wrap(`
+        <line x1="14" y1="48" x2="50" y2="48" stroke="${frame}" stroke-width="3" stroke-linecap="round"/>
+        <rect x="20" y="20" width="6" height="24" rx="2" fill="#27272a" stroke="${frame}" stroke-width="2"/>
+        <path d="M26 28 H46 M38 22 L46 28 L38 34" fill="none" stroke="${stroke}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="47" cy="28" r="3" fill="${accent}"/>
+      `),
+      squat: wrap(`
+        <line x1="14" y1="50" x2="50" y2="50" stroke="${frame}" stroke-width="3" stroke-linecap="round"/>
+        <path d="M20 48 L34 16 L46 48" fill="none" stroke="${frame}" stroke-width="3" stroke-linejoin="round"/>
+        <rect x="18" y="22" width="18" height="8" rx="3" fill="${accent}" stroke="${stroke}" stroke-width="2"/>
+        <circle cx="42" cy="34" r="5" fill="#27272a" stroke="${stroke}" stroke-width="2"/>
+      `),
+      "leg-press": wrap(`
+        <line x1="14" y1="50" x2="50" y2="50" stroke="${frame}" stroke-width="3" stroke-linecap="round"/>
+        <path d="M18 46 L42 20" stroke="${frame}" stroke-width="3" stroke-linecap="round"/>
+        <rect x="34" y="14" width="14" height="10" rx="2" transform="rotate(35 41 19)" fill="${accent}" stroke="${stroke}" stroke-width="2"/>
+        <path d="M18 38 L28 28" stroke="${stroke}" stroke-width="3.5" stroke-linecap="round"/>
+      `),
+      "leg-extension": wrap(`
+        <path d="M18 48 V32 H34" fill="none" stroke="${frame}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M34 32 L46 20" stroke="${stroke}" stroke-width="3.5" stroke-linecap="round"/>
+        <circle cx="46" cy="20" r="4" fill="${accent}"/>
+        <path d="M36 42 Q44 40 48 30" fill="none" stroke="${accent}" stroke-width="2" stroke-dasharray="3 2"/>
+      `),
+      "leg-curl": wrap(`
+        <rect x="14" y="28" width="28" height="7" rx="2" fill="#27272a" stroke="${frame}" stroke-width="2"/>
+        <path d="M42 32 Q48 42 36 48" fill="none" stroke="${stroke}" stroke-width="3.5" stroke-linecap="round"/>
+        <circle cx="35" cy="48" r="3.5" fill="${accent}"/>
+      `),
+      "hip-thrust": wrap(`
+        <line x1="12" y1="48" x2="52" y2="48" stroke="${frame}" stroke-width="3" stroke-linecap="round"/>
+        <rect x="14" y="34" width="10" height="12" rx="2" fill="#27272a" stroke="${frame}" stroke-width="2"/>
+        <rect x="24" y="26" width="18" height="8" rx="3" fill="${accent}" stroke="${stroke}" stroke-width="2"/>
+        <path d="M33 22 V14 M29 18 L33 14 L37 18" fill="none" stroke="${stroke}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      `),
+      "shoulder-press": wrap(`
+        <line x1="18" y1="50" x2="46" y2="50" stroke="${frame}" stroke-width="3" stroke-linecap="round"/>
+        <rect x="27" y="32" width="10" height="16" rx="2" fill="#27272a" stroke="${frame}" stroke-width="2"/>
+        <path d="M18 28 V16 M46 28 V16 M14 22 H22 M42 22 H50" stroke="${stroke}" stroke-width="3" stroke-linecap="round"/>
+        <path d="M32 22 V12 M28 16 L32 12 L36 16" fill="none" stroke="${accent}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      `),
+      "lateral-raise": wrap(`
+        <line x1="32" y1="16" x2="32" y2="50" stroke="${frame}" stroke-width="3" stroke-linecap="round"/>
+        <path d="M26 30 L12 22 M38 30 L52 22" stroke="${stroke}" stroke-width="3.5" stroke-linecap="round"/>
+        <circle cx="12" cy="22" r="3.5" fill="${accent}"/>
+        <circle cx="52" cy="22" r="3.5" fill="${accent}"/>
+      `),
+      "arm-machine": wrap(`
+        <path d="M18 48 H46 M24 48 L30 28" stroke="${frame}" stroke-width="3" stroke-linecap="round"/>
+        <path d="M30 28 L46 20" stroke="${stroke}" stroke-width="3.5" stroke-linecap="round"/>
+        <path d="M38 38 Q46 32 45 24" fill="none" stroke="${accent}" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="30" cy="28" r="3.5" fill="${accent}"/>
+      `)
+    };
+    return icons[iconType] || icons["press"];
   }
 };

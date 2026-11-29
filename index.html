@@ -297,14 +297,14 @@
       <div class="modal-header">
         <div>
           <h3 class="modal-title">Libreria Esercizi</h3>
-          <div style="font-size: 0.75rem; color: var(--text-muted);" id="picker-subtitle">Oltre 90 esercizi con anatomia</div>
+          <div style="font-size: 0.75rem; color: var(--text-muted);" id="picker-subtitle">Oltre 115 esercizi &amp; macchinari Panatta</div>
         </div>
         <button type="button" class="icon-btn close-modal-btn">✕</button>
       </div>
       <div class="modal-body" style="padding-top: 10px;">
         <!-- Campo ricerca con autocompletamento -->
         <div class="form-group" style="margin-bottom: 8px;">
-          <input type="text" id="search-exercise-input" class="form-input" placeholder="🔍 Cerca per nome (es. Panca, Squat, Bench, Curl...)" autocomplete="off">
+          <input type="text" id="search-exercise-input" class="form-input" placeholder="🔍 Cerca per nome, Panatta, Pendulum, Squat..." autocomplete="off">
         </div>
 
         <!-- Filtri rapidi per gruppo muscolare (scroll orizzontale) -->
@@ -317,6 +317,14 @@
           <button type="button" class="filter-chip" data-group="Bicipiti">Bicipiti</button>
           <button type="button" class="filter-chip" data-group="Tricipiti">Tricipiti</button>
           <button type="button" class="filter-chip" data-group="Addome">Addome</button>
+        </div>
+
+        <!-- Filtri rapidi per attrezzatura & brand Panatta -->
+        <div class="filter-chips-scroll" id="picker-equipment-filter">
+          <button type="button" class="filter-chip active" data-equipment="Tutti">Tutti</button>
+          <button type="button" class="filter-chip" data-equipment="plate-loaded">Carico libero</button>
+          <button type="button" class="filter-chip" data-equipment="selectorized">Pacco pesi</button>
+          <button type="button" class="filter-chip filter-chip-panatta" data-brand="Panatta">Panatta</button>
         </div>
 
         <!-- Inserimento rapido esercizio personalizzato -->
@@ -458,9 +466,21 @@
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch(err => {
+        const hadController = !!navigator.serviceWorker.controller;
+        navigator.serviceWorker.register("./sw.js").then(reg => {
+          reg.update();
+        }).catch(err => {
           console.log("Service Worker non registrato (normale in contesti non-HTTPS o file://):", err);
         });
+        if (hadController) {
+          let refreshing = false;
+          navigator.serviceWorker.addEventListener("controllerchange", () => {
+            if (!refreshing) {
+              refreshing = true;
+              window.location.reload();
+            }
+          });
+        }
       });
     }
   </script>
