@@ -1142,3 +1142,58 @@ input, textarea {
   font-size: 0.72rem;
   color: var(--text-muted);
 }
+
+/* ==========================================================================
+   CATALOGO PANATTA: MINIATURE MACCHINARI, BADGE BRAND & FILTRI ATTREZZATURA
+   ========================================================================== */
+
+#picker-muscle-filter {
+  padding: 2px 0 6px 0;
+}
+
+#picker-equipment-filter {
+  padding: 2px 0 10px 0;
+}
+
+.machine-thumb {
+  width: 34px;
+  height: 34px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  display: block;
+  flex-shrink: 0;
+}
+
+.machine-svg {
+  display: block;
+  border-radius: var(--radius-sm);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+.brand-badge-panatta {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  background: rgba(239, 68, 68, 0.14);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  flex-shrink: 0;
+}
+
+.filter-chip-panatta {
+  border-color: rgba(239, 68, 68, 0.35);
+  color: #fca5a5;
+}
+
+.filter-chip-panatta.active {
+  background-color: #dc2626;
+  border-color: #ef4444;
+  color: #ffffff;
+}
