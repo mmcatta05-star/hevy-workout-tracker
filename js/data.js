@@ -494,7 +494,7 @@ const DEFAULT_EXERCISES = [
     brand: "Panatta",
     line: "Fit Evo",
     equipmentType: "selectorized",
-    iconType: "leg-extension",
+    iconType: "abductor",
     image: "/machines/panatta-sel-abductor-adductor.webp",
     category: "Gambe",
     muscleGroup: "Gambe",
@@ -569,6 +569,111 @@ const DEFAULT_EXERCISES = [
     defaultRest: 60
   }
 ];
+
+// =========================================================================
+// CATALOGO MACCHINARI PALESTRA v2 (Panatta + altre marche)
+// Formato compatto: [id, nomeIt, nomeEn, marca, tipo, icona, gruppo, categoria,
+//                    muscoliPrimari, muscoliSecondari, recuperoSec]
+// I nomi salvati includono la marca tra parentesi (es. "Belt Squat (Panatta)")
+// così restano univoci e non si "fondono" nello storico PR con altri esercizi.
+// =========================================================================
+const PL = "plate-loaded";
+const SEL = "selectorized";
+
+const GYM_MACHINES_V2 = [
+  // --- DORSO ---
+  ["super-dorsy-bar", "Super Dorsy Bar", "Super Dorsy Bar Pulldown", "Panatta", PL, "pulldown", "Schiena", "Dorso", "Dorsali", ["Grande rotondo", "Bicipiti"], 90],
+  ["lat-machine-semicircolare-pl", "Lat Machine Semicircolare a Carico Libero", "Plate-Loaded Semicircular Lat Pulldown", "Panatta", PL, "pulldown", "Schiena", "Dorso", "Dorsali", ["Grande rotondo", "Bicipiti"], 90],
+  ["lat-machine-convergent", "Lat Machine Convergent", "Convergent Lat Machine", "Panatta", SEL, "pulldown", "Schiena", "Dorso", "Dorsali", ["Dorso alto", "Bicipiti"], 75],
+  ["lat-pulldown-convergent", "Lat Pulldown Convergent", "Plate-Loaded Convergent Lat Pulldown", "Panatta", PL, "pulldown", "Schiena", "Dorso", "Dorsali", ["Dorso alto", "Bicipiti"], 90],
+  ["lat-pulldown-circular", "Lat Pulldown Circular", "Circular Lat Pulldown", "Panatta", PL, "pulldown", "Schiena", "Dorso", "Dorsali", ["Grande rotondo", "Bicipiti"], 90],
+  ["high-row-convergent", "High Row Convergent", "Convergent High Row", "Panatta", PL, "high-row", "Schiena", "Dorso", "Dorso alto", ["Dorsali", "Deltoidi posteriori", "Bicipiti"], 90],
+  ["lat-pulldown-dual-stack", "Lat Pulldown Dual Stack", "Dual Stack Lat Pulldown", "Panatta", SEL, "pulldown", "Schiena", "Dorso", "Dorsali", ["Dorso alto", "Bicipiti"], 75],
+  ["pulley-row-dual-stack", "Pulley Row Dual Stack", "Dual Stack Seated Row", "Panatta", SEL, "row", "Schiena", "Dorso", "Dorso alto", ["Dorsali", "Romboidi", "Bicipiti"], 75],
+  ["rematore-al-macchinario", "Rematore al Macchinario", "Machine Row", "Panatta", PL, "row", "Schiena", "Dorso", "Dorso alto", ["Dorsali", "Deltoidi posteriori", "Bicipiti"], 90],
+  ["rematore-sbarra-macchinario", "Rematore con Sbarra al Macchinario", "Machine Bar Row", "Panatta", PL, "row", "Schiena", "Dorso", "Dorso alto", ["Dorsali", "Erettori spinali", "Bicipiti"], 90],
+  ["lat-machine-maniglie", "Lat Machine con Maniglie", "Lat Machine with Handles", "Panatta", SEL, "pulldown", "Schiena", "Dorso", "Dorsali", ["Dorso alto", "Bicipiti"], 75],
+  ["rowing-machine", "Rowing Machine", "Seated Rowing Machine", "Panatta", PL, "row", "Schiena", "Dorso", "Dorso alto", ["Dorsali", "Romboidi", "Bicipiti"], 90],
+
+  // --- GAMBE & GLUTEI ---
+  ["leg-press-dual-series", "Leg Press Dual Series", "Dual Series Leg Press", "Panatta", SEL, "leg-press", "Gambe", "Gambe", "Quadricipiti", ["Glutei", "Femorali"], 90],
+  ["leg-press-startrac", "Leg Press", "Leg Press", "Star Trac", PL, "leg-press", "Gambe", "Gambe", "Quadricipiti", ["Glutei", "Femorali"], 120],
+  ["leg-press-verticale", "Leg Press Verticale", "Vertical Leg Press", "Panatta", PL, "vertical-leg-press", "Gambe", "Gambe", "Quadricipiti", ["Glutei"], 120],
+  ["gluteus-machine", "Gluteus Machine", "Glute Machine", "Panatta", SEL, "glute-kickback", "Gambe", "Glutei", "Glutei", ["Femorali"], 60],
+  ["standing-leg-curling", "Standing Leg Curling", "Standing Leg Curl", "Panatta", SEL, "leg-curl-standing", "Gambe", "Gambe", "Femorali", ["Polpacci"], 60],
+  ["leg-press-prestige", "Leg Press", "Leg Press", "Prestige", PL, "leg-press", "Gambe", "Gambe", "Quadricipiti", ["Glutei", "Femorali"], 120],
+  ["standing-abductor-machine", "Standing Abductor Machine", "Standing Hip Abductor", "Panatta", SEL, "abductor", "Gambe", "Glutei", "Gluteo medio", ["Gluteo minimo", "Tensore fascia lata"], 60],
+  ["master-gluteus", "Master Gluteus", "Master Gluteus", "Panatta", PL, "glute-kickback", "Gambe", "Glutei", "Glutei", ["Femorali"], 75],
+  ["leg-press-orizzontale-startrac", "Leg Press Orizzontale", "Seated Horizontal Leg Press", "Star Trac", SEL, "leg-press", "Gambe", "Gambe", "Quadricipiti", ["Glutei"], 90],
+  ["kneeling-leg-curling", "Kneeling Leg Curling", "Kneeling Leg Curl", "Panatta", SEL, "leg-curl-standing", "Gambe", "Gambe", "Femorali", ["Glutei"], 60],
+  ["super-leg-press-45-dual", "Super Leg Press 45° Dual System", "Super 45° Leg Press Dual System", "Panatta", PL, "leg-press", "Gambe", "Gambe", "Quadricipiti", ["Glutei", "Femorali"], 120],
+  ["super-vertical-leg-press", "Super Vertical Leg Press", "Super Vertical Leg Press", "Panatta", PL, "vertical-leg-press", "Gambe", "Gambe", "Quadricipiti", ["Glutei"], 120],
+  ["super-hack-squat", "Super Hack Squat", "Super Hack Squat", "Panatta", PL, "squat", "Gambe", "Gambe", "Quadricipiti", ["Glutei"], 120],
+  ["super-power-squat", "Super Power Squat", "Super Power Squat", "Panatta", PL, "squat", "Gambe", "Gambe", "Quadricipiti", ["Glutei", "Femorali"], 120],
+  ["kick-back", "Kick Back", "Glute Kick Back", "Panatta", SEL, "glute-kickback", "Gambe", "Glutei", "Glutei", ["Femorali"], 60],
+  ["hip-adduction-lifefitness", "Hip Adduction", "Hip Adduction", "Life Fitness", SEL, "adductor", "Gambe", "Gambe", "Adduttori", ["Gracile"], 60],
+  ["hip-abduction-lifefitness", "Hip Abduction", "Hip Abduction", "Life Fitness", SEL, "abductor", "Gambe", "Glutei", "Gluteo medio", ["Gluteo minimo", "Tensore fascia lata"], 60],
+  ["leg-extension-carico-libero", "Leg Extension Carico Libero", "Plate-Loaded Leg Extension", "Panatta", PL, "leg-extension", "Gambe", "Gambe", "Quadricipiti", [], 60],
+  ["3d-abductor", "3D Abductor", "3D Hip Abductor", "Panatta", PL, "abductor", "Gambe", "Glutei", "Gluteo medio", ["Gluteo massimo"], 60],
+  ["belt-squat", "Belt Squat", "Belt Squat", "Panatta", PL, "belt-squat", "Gambe", "Gambe", "Quadricipiti", ["Glutei", "Adduttori"], 120],
+
+  // --- PETTO & TRICIPITI ---
+  ["vertical-chest-press-convergent", "Vertical Chest Press Convergent", "Convergent Vertical Chest Press", "Panatta", PL, "press", "Petto", "Petto", "Petto", ["Deltoidi anteriori", "Tricipiti"], 90],
+  ["pectoral-machine-technogym", "Pectoral Machine", "Pectoral Machine", "Technogym", SEL, "pec-fly", "Petto", "Petto", "Petto", ["Deltoidi anteriori"], 60],
+  ["middle-chest-flight", "Middle Chest Flight Machine", "Middle Chest Flight", "Panatta", SEL, "pec-fly", "Petto", "Petto", "Petto (fascio medio)", ["Deltoidi anteriori"], 60],
+  ["vertical-chest-press", "Vertical Chest Press", "Vertical Chest Press", "Panatta", SEL, "press", "Petto", "Petto", "Petto", ["Deltoidi anteriori", "Tricipiti"], 75],
+  ["seated-dip-precor", "Seated Dip", "Seated Dip", "Precor", SEL, "dip", "Tricipiti", "Tricipiti", "Tricipiti", ["Petto basso", "Deltoidi anteriori"], 75],
+  ["inclined-chest-press", "Inclined Chest Press", "Selectorized Incline Chest Press", "Panatta", SEL, "incline-press", "Petto", "Petto", "Petto alto", ["Deltoidi anteriori", "Tricipiti"], 75],
+
+  // --- SPALLE ---
+  ["shoulder-press-nessfit", "Shoulder Press", "Shoulder Press", "Nessfit", SEL, "shoulder-press", "Spalle", "Spalle", "Deltoidi anteriori", ["Deltoidi laterali", "Tricipiti"], 75],
+  ["row-rear-deltoid-lifefitness", "Row / Rear Deltoid", "Row / Rear Deltoid", "Life Fitness", SEL, "rear-delt", "Spalle", "Spalle", "Deltoidi posteriori", ["Dorso alto", "Romboidi"], 60],
+  ["deltoid-press", "Deltoid Press", "Deltoid Press", "Panatta", SEL, "shoulder-press", "Spalle", "Spalle", "Deltoidi anteriori", ["Deltoidi laterali", "Tricipiti"], 75],
+  ["back-deltoids", "Back Deltoids", "Rear Deltoid Machine", "Panatta", SEL, "rear-delt", "Spalle", "Spalle", "Deltoidi posteriori", ["Romboidi", "Trapezio medio"], 60]
+];
+
+GYM_MACHINES_V2.forEach(([id, nameIt, nameEn, brand, equipmentType, iconType, muscleGroup, category, primaryMuscles, secondaryMuscles, defaultRest]) => {
+  DEFAULT_EXERCISES.push({
+    id: `${brand.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${id}`,
+    name: `${nameIt} (${brand})`,
+    nameIt,
+    nameEn,
+    brand,
+    equipmentType,
+    iconType,
+    category,
+    muscleGroup,
+    primaryMuscles,
+    secondaryMuscles,
+    defaultRest
+  });
+});
+
+/**
+ * Nomi alternativi (come li chiama la palestra) per macchinari già presenti
+ * nel catalogo: evitano duplicati ma li rendono trovabili con la ricerca.
+ */
+const MACHINE_ALIASES = {
+  "panatta-sel-low-row": ["Low Row"],
+  "panatta-sel-lying-leg-curl": ["Leg Curling"],
+  "panatta-sel-seated-leg-curl": ["Seated Leg Curling"],
+  "panatta-sel-leg-extension": ["Leg Extension Panatta"],
+  "panatta-pendulum-squat": ["Pendulum Squat Panatta"],
+  "panatta-pl-hip-thrust": ["Hip Thrust Machine"],
+  "panatta-sel-pec-fly-rear-delt": ["Pec Fly"],
+  "panatta-pl-incline-chest-press": ["Incline Press"],
+  "panatta-sel-lateral-raise": ["Alzate Laterali Machine"]
+};
+Object.keys(MACHINE_ALIASES).forEach(id => {
+  const ex = DEFAULT_EXERCISES.find(e => e.id === id);
+  if (ex) ex.aliases = MACHINE_ALIASES[id];
+});
+
+/** Elenco marche presenti nel catalogo (Panatta per prima) */
+function getCatalogBrands() {
+  const set = new Set(DEFAULT_EXERCISES.map(e => e.brand).filter(Boolean));
+  return Array.from(set).sort((a, b) => (a === "Panatta" ? -1 : b === "Panatta" ? 1 : a.localeCompare(b)));
+}
 
 /**
  * Riconosce automaticamente il gruppo muscolare principale dal nome dell'esercizio

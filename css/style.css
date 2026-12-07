@@ -30,6 +30,8 @@
 
   /* Dimensioni e Spaziature per uso con una mano */
   --nav-height: 64px;
+  --header-height: 65px;      /* altezza header app (padding 12 + icona 40 + 12 + bordo 1) */
+  --rest-bar-space: 92px;     /* spazio extra quando la barra del timer di recupero è visibile */
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-top: env(safe-area-inset-top, 0px);
   --radius-sm: 8px;
@@ -79,8 +81,13 @@ input, textarea {
   margin: 0 auto;
   position: relative;
   background-color: var(--bg-app);
-  padding-top: var(--safe-top);
   padding-bottom: calc(var(--nav-height) + var(--safe-bottom) + 16px);
+  transition: padding-bottom 0.2s ease;
+}
+
+/* Con il timer di recupero visibile lo scroll arriva oltre la barra: nessuna card resta coperta */
+body.rest-timer-open #app {
+  padding-bottom: calc(var(--nav-height) + var(--safe-bottom) + var(--rest-bar-space) + 16px);
 }
 
 /* Top App Header */
@@ -92,7 +99,7 @@ input, textarea {
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border-subtle);
-  padding: 12px 16px;
+  padding: calc(12px + var(--safe-top)) 16px 12px 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -158,8 +165,10 @@ input, textarea {
 .app-main {
   flex: 1;
   padding: 16px;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
+  /* Nessun overflow qui: se .app-main fosse un contenitore di scroll, gli elementi sticky
+     (es. la barra "Termina" dell'allenamento) verrebbero spinti sopra le card degli esercizi
+     invece di restare agganciati sotto l'header. Lo scroll avviene sulla pagina. */
+  overflow: visible;
 }
 
 .view-section {
@@ -436,10 +445,10 @@ input, textarea {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  padding: 14px;
+  padding: 10px 12px;
   margin-bottom: 16px;
   position: sticky;
-  top: 56px;
+  top: calc(var(--header-height) + var(--safe-top));
   z-index: 30;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
 }
@@ -448,15 +457,54 @@ input, textarea {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
+}
+
+.workout-live-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.workout-live-title {
+  font-size: 1.02rem;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 3px;
+}
+
+.workout-live-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.btn-finish-compact {
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: 0.88rem;
+  gap: 5px;
+  white-space: nowrap;
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.35);
+}
+
+.btn-cancel-bottom {
+  background: transparent;
+  color: var(--accent-red);
+  border: 1px dashed rgba(239, 68, 68, 0.35);
+  font-size: 0.85rem;
+  min-height: 42px;
   margin-bottom: 8px;
 }
 
 .workout-timer-box {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   font-family: var(--font-mono);
-  font-size: 1.15rem;
+  font-size: 1.02rem;
   font-weight: 700;
   color: var(--accent-blue);
 }
@@ -756,6 +804,72 @@ input, textarea {
   background-color: rgba(239, 68, 68, 0.15);
   color: var(--accent-red);
   border-color: rgba(239, 68, 68, 0.3);
+}
+
+.timer-btn-ok {
+  display: none;
+  background-color: var(--accent-green);
+  color: #064e3b;
+  border-color: var(--accent-green);
+  padding: 6px 16px;
+}
+
+/* Stato "recupero terminato": barra verde pulsante per qualche secondo */
+.rest-timer-bar.timer-done {
+  border-color: var(--accent-green);
+  background-color: #0f2a20;
+  animation: restDonePulse 0.9s ease-in-out 3;
+}
+
+.rest-timer-bar.timer-done .timer-title {
+  color: #34d399;
+  font-size: 0.8rem;
+  max-width: 220px;
+}
+
+.rest-timer-bar.timer-done .timer-time {
+  color: #34d399;
+}
+
+.rest-timer-bar.timer-done .timer-btn {
+  display: none;
+}
+
+.rest-timer-bar.timer-done .timer-btn-ok {
+  display: inline-flex;
+  align-items: center;
+}
+
+@keyframes restDonePulse {
+  0%, 100% { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6); }
+  50% { box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.45), 0 8px 24px rgba(0, 0, 0, 0.6); }
+}
+
+/* Lampeggio discreto del bordo schermo a fine recupero */
+.rest-done-flash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 200;
+  opacity: 0;
+  box-shadow: inset 0 0 0 4px rgba(16, 185, 129, 0.9), inset 0 0 60px rgba(16, 185, 129, 0.35);
+}
+
+.rest-done-flash.active {
+  animation: restFlash 1.6s ease-out;
+}
+
+@keyframes restFlash {
+  0% { opacity: 0; }
+  10% { opacity: 1; }
+  30% { opacity: 0.25; }
+  45% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rest-done-flash.active { animation-duration: 0.01s; opacity: 0; }
+  .rest-timer-bar.timer-done { animation: none; }
 }
 
 /* Modals & Bottom Sheets */
@@ -1156,8 +1270,8 @@ input, textarea {
 }
 
 .machine-thumb {
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
   object-fit: cover;
   border-radius: var(--radius-sm);
   background-color: var(--bg-surface);
@@ -1196,4 +1310,149 @@ input, textarea {
   background-color: #dc2626;
   border-color: #ef4444;
   color: #ffffff;
+}
+
+/* ==========================================================================
+   MARCHE ESTERNE: BADGE & CHIP FILTRO
+   ========================================================================== */
+.brand-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  flex-shrink: 0;
+  white-space: nowrap;
+  background: rgba(161, 161, 170, 0.14);
+  color: #d4d4d8;
+  border: 1px solid rgba(161, 161, 170, 0.35);
+}
+.brand-life-fitness { background: rgba(59, 130, 246, 0.14); color: #93c5fd; border-color: rgba(59, 130, 246, 0.4); }
+.brand-technogym    { background: rgba(234, 179, 8, 0.14); color: #fde047; border-color: rgba(234, 179, 8, 0.4); }
+.brand-star-trac    { background: rgba(168, 85, 247, 0.14); color: #d8b4fe; border-color: rgba(168, 85, 247, 0.4); }
+.brand-precor       { background: rgba(20, 184, 166, 0.14); color: #5eead4; border-color: rgba(20, 184, 166, 0.4); }
+.brand-prestige     { background: rgba(249, 115, 22, 0.14); color: #fdba74; border-color: rgba(249, 115, 22, 0.4); }
+.brand-nessfit      { background: rgba(236, 72, 153, 0.14); color: #f9a8d4; border-color: rgba(236, 72, 153, 0.4); }
+
+.filter-chip-brand.active {
+  background-color: #52525b;
+  border-color: #a1a1aa;
+  color: #ffffff;
+}
+
+/* ==========================================================================
+   AMICI & CONDIVISIONE
+   ========================================================================== */
+.friends-section-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  margin: 18px 0 8px 2px;
+}
+
+.share-subtitle {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.share-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.share-actions-row {
+  display: flex;
+  gap: 10px;
+}
+
+.share-code-box {
+  margin-top: 14px;
+  padding: 10px 12px;
+  background: var(--bg-app);
+  border: 1px dashed var(--border-subtle);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  word-break: break-all;
+  max-height: 72px;
+  overflow: hidden;
+  user-select: all;
+  -webkit-user-select: all;
+}
+
+.share-hint {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+  margin-top: 12px;
+}
+
+.import-ex-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.import-ex-name {
+  font-weight: 700;
+  font-size: 0.88rem;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.import-ex-sets {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+
+.share-list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.card > .share-list-row:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+
+.card > .share-list-row:last-child {
+  padding-bottom: 0;
+}
+
+.share-list-title {
+  font-weight: 700;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.share-list-sub {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.cloud-off {
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+  background: rgba(59, 130, 246, 0.05);
+  border-color: rgba(59, 130, 246, 0.2);
 }

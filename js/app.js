@@ -79,6 +79,11 @@ const App = {
         this.renderHistoryList();
       });
     }
+
+    // Amici & condivisione (gestisce anche i link #share=... in ingresso)
+    if (typeof Friends !== "undefined") {
+      Friends.init();
+    }
   },
 
   // ================= 1. NAVIGAZIONE =================
@@ -129,6 +134,8 @@ const App = {
       ChartsManager.populateSelectors();
       ChartsManager.renderCurrentCharts();
       this.renderHistoryList();
+    } else if (viewId === "view-friends" && typeof Friends !== "undefined") {
+      Friends.render();
     }
 
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -167,7 +174,7 @@ const App = {
           <div class="preview-item">
             <div style="display: flex; align-items: center; gap: 6px;">
               <span class="anatomy-thumb-btn" style="cursor: pointer;" onclick="event.stopPropagation(); Anatomy.openModal('${this.escapeHtml(ex.name)}', '${mGroup}')" title="Visualizza anatomia">
-                ${Anatomy.getSvg(mGroup, 26, 32, ex.name)}
+                ${Anatomy.getExerciseIcon(ex.name, 28, mGroup)}
               </span>
               <span>${this.escapeHtml(ex.name)}</span>
             </div>
@@ -183,7 +190,10 @@ const App = {
               <h2 class="routine-title">${this.escapeHtml(r.name)}</h2>
               <div class="routine-meta">${exerciseCount} esercizi</div>
             </div>
-            <div style="display: flex; gap: 4px;">
+            <div style="display: flex; gap: 0;">
+              <button class="icon-btn" onclick="Friends.openShareSheet('routine', '${r.id}')" title="Condividi Scheda" aria-label="Condividi scheda">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+              </button>
               <button class="icon-btn" onclick="App.duplicateRoutine('${r.id}')" title="Duplica Scheda">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
               </button>
@@ -250,9 +260,7 @@ const App = {
     container.innerHTML = this.currentEditorExercises.map((ex, exIdx) => {
       const mGroup = detectMuscleGroup(ex.name);
       const exMeta = this.getExerciseMeta(ex.name);
-      const brandBadge = (exMeta && exMeta.brand === "Panatta")
-        ? `<span class="brand-badge-panatta">Panatta</span>`
-        : "";
+      const brandBadge = this.brandBadgeHtml(exMeta && exMeta.brand);
       const setsHtml = (ex.sets || []).map((s, sIdx) => `
         <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 6px;">
           <span style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted); width: 20px;">S${sIdx + 1}</span>
@@ -269,7 +277,7 @@ const App = {
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
             <div style="display: flex; align-items: center; gap: 8px;">
               <button type="button" class="anatomy-thumb-btn" onclick="Anatomy.openModal('${this.escapeHtml(ex.name)}', '${mGroup}')" title="Visualizza muscoli bersaglio">
-                ${Anatomy.getSvg(mGroup, 32, 38, ex.name)}
+                ${Anatomy.getExerciseIcon(ex.name, 36, mGroup)}
               </button>
               <div>
                 <strong style="font-size: 0.95rem;">${this.escapeHtml(ex.name)}</strong>
@@ -561,9 +569,7 @@ const App = {
       const suggestion = Store.getProgressiveOverloadSuggestion(ex.name, ex.sets);
       const mGroup = detectMuscleGroup(ex.name);
       const exMeta = this.getExerciseMeta(ex.name);
-      const brandBadge = (exMeta && exMeta.brand === "Panatta")
-        ? `<span class="brand-badge-panatta">Panatta</span>`
-        : "";
+      const brandBadge = this.brandBadgeHtml(exMeta && exMeta.brand);
       const prBadgesHtml = this.generatePRBadgesHtml(ex.name, ex.sets, exIdx);
 
       const setsRows = (ex.sets || []).map((s, sIdx) => {
@@ -606,7 +612,7 @@ const App = {
           <div class="exercise-header">
             <div class="exercise-main-header">
               <button type="button" class="anatomy-thumb-btn" onclick="Anatomy.openModal('${this.escapeHtml(ex.name)}', '${mGroup}')" title="Tocca per ingrandire l'illustrazione anatomica">
-                ${Anatomy.getSvg(mGroup, 38, 46, ex.name)}
+                ${Anatomy.getExerciseIcon(ex.name, 44, mGroup)}
               </button>
               
               <div class="exercise-header-details">
@@ -940,13 +946,31 @@ const App = {
 
   // ================= 4. SELETTORE ESERCIZI (LIBRERIA 115+ E PANATTA) =================
   getExerciseMeta(name = "") {
-    if (!name || typeof DEFAULT_EXERCISES === "undefined") return null;
-    const target = name.trim().toLowerCase();
-    return DEFAULT_EXERCISES.find(e =>
-      e.name.toLowerCase() === target ||
-      (e.nameIt && e.nameIt.toLowerCase() === target) ||
-      (e.nameEn && e.nameEn.toLowerCase() === target)
-    ) || null;
+    return Anatomy.findExerciseMeta(name);
+  },
+
+  /** Badge marca (Panatta rosso, altre marche con colore dedicato) */
+  brandBadgeHtml(brand) {
+    if (!brand) return "";
+    const slug = String(brand).toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    const cls = brand === "Panatta" ? "brand-badge-panatta" : `brand-badge brand-${slug}`;
+    return `<span class="${cls}">${this.escapeHtml(brand)}</span>`;
+  },
+
+  /** Genera i chip filtro marca in base al catalogo (Panatta + altre marche) */
+  renderBrandFilterChips() {
+    const container = document.getElementById("picker-equipment-filter");
+    if (!container || typeof getCatalogBrands !== "function") return;
+    container.querySelectorAll(".filter-chip[data-brand]").forEach(c => c.remove());
+    getCatalogBrands().forEach(brand => {
+      const slug = brand.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = brand === "Panatta" ? "filter-chip filter-chip-panatta" : `filter-chip filter-chip-brand brand-chip-${slug}`;
+      btn.dataset.brand = brand;
+      btn.textContent = brand;
+      container.appendChild(btn);
+    });
   },
 
   bindExercisePickerFilters() {
@@ -963,6 +987,7 @@ const App = {
       });
     }
 
+    this.renderBrandFilterChips();
     this.bindEquipmentFilterChips();
   },
 
@@ -1034,6 +1059,7 @@ const App = {
         if (c.dataset.equipment === "Tutti") c.classList.add("active");
         else c.classList.remove("active");
       });
+      eqContainer.scrollLeft = 0;
     }
 
     this.renderPickerExercises("");
@@ -1076,7 +1102,8 @@ const App = {
         (ex.category && ex.category.toLowerCase().includes(q)) ||
         (ex.muscleGroup && ex.muscleGroup.toLowerCase().includes(q)) ||
         (ex.brand && ex.brand.toLowerCase().includes(q)) ||
-        (ex.line && ex.line.toLowerCase().includes(q))
+        (ex.line && ex.line.toLowerCase().includes(q)) ||
+        (Array.isArray(ex.aliases) && ex.aliases.some(a => a.toLowerCase().includes(q)))
       );
     });
 
@@ -1101,24 +1128,20 @@ const App = {
 
     listEl.innerHTML = filtered.map(ex => {
       const mGroup = ex.muscleGroup || detectMuscleGroup(ex.name);
-      const isPanatta = ex.brand === "Panatta";
       const eqLabel = ex.equipmentType === "plate-loaded"
         ? "Carico libero"
         : (ex.equipmentType === "selectorized" ? "Pacco pesi" : "");
 
       let thumbHtml = "";
       if (ex.image) {
-        thumbHtml = `<img src="${this.escapeHtml(ex.image)}" alt="${this.escapeHtml(ex.nameIt || ex.name)}" class="machine-thumb" loading="lazy" onerror="fallbackIcon(this, '${this.escapeHtml(ex.iconType || "press")}')">`;
-      } else if (ex.iconType) {
-        thumbHtml = Anatomy.getMachineIcon(ex.iconType, 34, 34);
+        thumbHtml = `<img src="${this.escapeHtml(ex.image)}" alt="${this.escapeHtml(ex.nameIt || ex.name)}" class="machine-thumb" loading="lazy" onerror="fallbackIcon(this, '${this.escapeHtml(ex.iconType || "press")}', '${this.escapeHtml(ex.equipmentType || "")}')">`;
       } else {
-        thumbHtml = Anatomy.getSvg(mGroup, 34, 40, ex.name);
+        thumbHtml = Anatomy.getExerciseIcon(ex.name, 40, mGroup);
       }
 
-      const brandBadgeHtml = isPanatta
-        ? `<span class="brand-badge-panatta">Panatta</span>`
-        : "";
-      const machineMetaParts = [ex.line, eqLabel].filter(Boolean).join(" • ");
+      const brandBadgeHtml = this.brandBadgeHtml(ex.brand);
+      const aliasText = Array.isArray(ex.aliases) && ex.aliases.length ? `aka ${ex.aliases.join(", ")}` : "";
+      const machineMetaParts = [ex.line, eqLabel, aliasText].filter(Boolean).join(" • ");
 
       return `
         <div class="card" style="display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; margin-bottom: 8px; cursor: pointer;" onclick="App.selectExerciseFromPicker('${this.escapeHtml(ex.name)}', ${ex.defaultRest})">
@@ -1233,7 +1256,7 @@ const App = {
           <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 0.82rem; border-bottom: 1px solid rgba(255,255,255,0.04); padding-bottom: 6px;">
             <div style="display: flex; align-items: center; gap: 8px;">
               <button type="button" class="anatomy-thumb-btn" onclick="Anatomy.openModal('${this.escapeHtml(ex.name)}', '${mGroup}')" title="Visualizza anatomia">
-                ${Anatomy.getSvg(mGroup, 24, 30, ex.name)}
+                ${Anatomy.getExerciseIcon(ex.name, 30, mGroup)}
               </button>
               <div>
                 <strong>${this.escapeHtml(ex.name)}</strong>
@@ -1254,9 +1277,14 @@ const App = {
               <h3 class="history-item-title">${this.escapeHtml(item.routineName || "Allenamento")}</h3>
               <div class="history-item-date">${formattedDate}</div>
             </div>
-            <button class="icon-btn" style="color: var(--accent-red);" onclick="App.deleteHistoryItem('${item.id}')" title="Elimina dallo storico">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
-            </button>
+            <div style="display: flex;">
+              <button class="icon-btn" onclick="Friends.openShareSheet('workout', '${item.id}')" title="Condividi allenamento" aria-label="Condividi allenamento">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+              </button>
+              <button class="icon-btn" style="color: var(--accent-red);" onclick="App.deleteHistoryItem('${item.id}')" title="Elimina dallo storico">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+              </button>
+            </div>
           </div>
           <div class="history-metrics-row">
             <div>Volume: <span>${(item.totalVolumeKg || 0).toLocaleString("it-IT")} kg</span></div>
@@ -1352,8 +1380,14 @@ const App = {
         const settings = Store.getSettings();
         const chkSound = document.getElementById("setting-sound");
         const chkVibe = document.getElementById("setting-vibe");
+        const chkFlash = document.getElementById("setting-flash");
+        const chkNotify = document.getElementById("setting-notify");
         if (chkSound) chkSound.checked = !!settings.soundEnabled;
         if (chkVibe) chkVibe.checked = !!settings.vibrationEnabled;
+        if (chkFlash) chkFlash.checked = settings.flashEnabled !== false;
+        if (chkNotify) chkNotify.checked = !!settings.notifyEnabled && ("Notification" in window) && Notification.permission === "granted";
+        const note = document.getElementById("haptic-support-note");
+        if (note) note.textContent = RestTimer.getHapticSupportNote();
         document.getElementById("modal-settings").classList.add("open");
       });
     }
@@ -1374,6 +1408,38 @@ const App = {
         s.vibrationEnabled = chkVibe.checked;
         Store.setSettings(s);
       });
+    }
+
+    const chkFlash = document.getElementById("setting-flash");
+    if (chkFlash) {
+      chkFlash.addEventListener("change", () => {
+        const s = Store.getSettings();
+        s.flashEnabled = chkFlash.checked;
+        Store.setSettings(s);
+      });
+    }
+
+    const chkNotify = document.getElementById("setting-notify");
+    if (chkNotify) {
+      chkNotify.addEventListener("change", async () => {
+        const s = Store.getSettings();
+        if (chkNotify.checked) {
+          const granted = await RestTimer.requestNotificationPermission();
+          if (!granted) {
+            chkNotify.checked = false;
+            this.showToast("Notifiche non disponibili: su iPhone serve l'app installata nella Home (iOS 16.4+).");
+          }
+          s.notifyEnabled = granted;
+        } else {
+          s.notifyEnabled = false;
+        }
+        Store.setSettings(s);
+      });
+    }
+
+    const btnTestAlert = document.getElementById("btn-test-rest-alert");
+    if (btnTestAlert) {
+      btnTestAlert.addEventListener("click", () => RestTimer.testAlert());
     }
 
     const btnExport = document.getElementById("btn-export-backup");
@@ -1456,6 +1522,9 @@ const App = {
   }
 };
 
+// Esposto su window: timer.js e friends.js usano window.App (le "const" globali non lo sono)
+window.App = App;
+
 document.addEventListener("DOMContentLoaded", () => {
   App.init();
 });
@@ -1463,12 +1532,12 @@ document.addEventListener("DOMContentLoaded", () => {
 /**
  * Fallback automatico quando la miniatura immagine di un macchinario Panatta non è disponibile
  */
-function fallbackIcon(imgElem, iconType) {
+function fallbackIcon(imgElem, iconType, equipmentType) {
   if (!imgElem || !imgElem.parentElement) return;
   const parent = imgElem.parentElement;
   imgElem.onerror = null;
   imgElem.remove();
   if (typeof Anatomy !== "undefined" && typeof Anatomy.getMachineIcon === "function") {
-    parent.insertAdjacentHTML("afterbegin", Anatomy.getMachineIcon(iconType || "press", 34, 34));
+    parent.insertAdjacentHTML("afterbegin", Anatomy.getMachineIcon(iconType || "press", 40, 40, equipmentType || ""));
   }
 }

@@ -3,7 +3,7 @@
  * Gestisce caching offline per installazione PWA
  */
 
-const CACHE_NAME = "hevy-gym-v3";
+const CACHE_NAME = "hevy-gym-v4"; // v4: amici/condivisione, nuovo catalogo e icone, timer con vibrazione
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
@@ -13,6 +13,10 @@ const ASSETS_TO_CACHE = [
   "./js/store.js",
   "./js/timer.js",
   "./js/charts.js",
+  "./js/share.js",
+  "./js/cloud-config.js",
+  "./js/cloud.js",
+  "./js/friends.js",
   "./js/app.js",
   "./manifest.json",
   "./icons/favicon.svg",
@@ -102,7 +106,7 @@ self.addEventListener("fetch", (event) => {
   const isSameOrigin = reqUrl.origin === self.location.origin;
   const isMachineOrIcon =
     isSameOrigin &&
-    (reqUrl.pathname.startsWith("/machines/") || reqUrl.pathname.startsWith("/icons/"));
+    (reqUrl.pathname.includes("/machines/") || reqUrl.pathname.includes("/icons/"));
 
   if (isMachineOrIcon) {
     // Cache-First per miniature macchinari /machines/ e icone PWA
@@ -143,6 +147,19 @@ self.addEventListener("fetch", (event) => {
         }
         return Response.error();
       });
+    })
+  );
+});
+
+// Tocco sulla notifica "Recupero terminato": riporta in primo piano l'app
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ("focus" in client) return client.focus();
+      }
+      if (self.clients.openWindow) return self.clients.openWindow("./");
     })
   );
 });
