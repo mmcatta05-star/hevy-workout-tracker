@@ -415,17 +415,20 @@ const Friends = {
         </div>`;
     }
     if (!Cloud.ready) {
+      if (Cloud.initError) {
+        return `<div class="card"><p class="share-list-sub">Amici online non raggiungibili (${this.esc(Cloud.initError)}). Controlla la connessione e riapri l'app.</p></div>`;
+      }
       return `<div class="card"><p class="share-list-sub">Connessione al server…</p></div>`;
     }
     if (!Cloud.isLoggedIn()) {
       return `
         <div class="card">
-          <p class="share-list-sub" style="margin-bottom:8px;">Accedi con la tua email: riceverai un codice a 6 cifre.</p>
-          <input type="email" id="cloud-email" class="form-input" placeholder="la-tua@email.it" autocomplete="email" value="${this.esc(this.loginEmail)}">
-          <button type="button" id="btn-cloud-send-code" class="btn btn-secondary btn-block mt-2">Invia codice</button>
+          <p class="share-list-sub" style="margin-bottom:8px;">Accedi o crea un account per aggiungere amici e vedere cosa condividono.</p>
+          <input type="email" id="cloud-email" class="form-input" placeholder="la-tua@email.it" autocomplete="email" autocapitalize="off" value="${this.esc(this.loginEmail)}">
+          <input type="password" id="cloud-password" class="form-input mt-2" placeholder="Password (almeno 6 caratteri)" autocomplete="current-password">
           <div style="display:flex; gap:8px; margin-top:10px;">
-            <input type="text" id="cloud-otp" class="form-input" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Codice">
-            <button type="button" id="btn-cloud-verify" class="btn btn-primary">Accedi</button>
+            <button type="button" id="btn-cloud-signin" class="btn btn-primary flex-1">Accedi</button>
+            <button type="button" id="btn-cloud-signup" class="btn btn-secondary flex-1">Crea account</button>
           </div>
         </div>`;
     }
@@ -469,17 +472,26 @@ const Friends = {
       }
     };
 
-    on("btn-cloud-send-code", () => {
+    const creds = () => {
       const email = (document.getElementById("cloud-email").value || "").trim();
-      if (!email) return App.showToast("Inserisci la tua email.");
+      const password = document.getElementById("cloud-password").value || "";
       this.loginEmail = email;
-      run(() => Cloud.sendLoginCode(email), "Codice inviato! Controlla la posta.");
+      return { email, password };
+    };
+    on("btn-cloud-signin", () => {
+      const { email, password } = creds();
+      if (!email || !password) return App.showToast("Inserisci email e password.");
+      run(() => Cloud.signIn(email, password), "Accesso effettuato!");
     });
-    on("btn-cloud-verify", () => {
-      const email = (document.getElementById("cloud-email").value || this.loginEmail || "").trim();
-      const token = (document.getElementById("cloud-otp").value || "").trim();
-      if (!email || !token) return App.showToast("Inserisci email e codice.");
-      run(() => Cloud.verifyLoginCode(email, token), "Accesso effettuato!");
+    on("btn-cloud-signup", () => {
+      const { email, password } = creds();
+      if (!email || !password) return App.showToast("Inserisci email e una password.");
+      run(async () => {
+        const inside = await Cloud.signUp(email, password);
+        App.showToast(inside
+          ? "Account creato! Ora scegli il tuo username."
+          : "Account creato: apri l'email di conferma, poi torna qui e premi Accedi.");
+      });
     });
     on("btn-cloud-save-profile", () => {
       const u = document.getElementById("cloud-username").value;

@@ -3,9 +3,10 @@
  * Rimane completamente inattivo (nessuna richiesta di rete) finché
  * js/cloud-config.js non contiene URL e chiave anon del progetto.
  *
- * Accesso con codice a 6 cifre via email (OTP) invece del magic link:
- * su iPhone la PWA installata ha uno storage separato da Safari, quindi
- * un link di login aprirebbe Safari e non l'app. Il codice si digita nell'app.
+ * Accesso con email + password, tutto dentro l'app: su iPhone la PWA installata
+ * ha uno storage separato da Safari, quindi un "magic link" aprirebbe Safari e non l'app.
+ * (Con il servizio email gratuito di Supabase i modelli email non sono modificabili,
+ * quindi non si può usare il codice a 6 cifre.)
  */
 
 const Cloud = {
@@ -72,6 +73,8 @@ const Cloud = {
       this.emit();
     } catch (e) {
       console.warn("Cloud non disponibile:", e);
+      this.initError = e.message || "Server non raggiungibile";
+      this.emit();
     }
   },
 
@@ -81,12 +84,19 @@ const Cloud = {
   },
 
   // ---------- Autenticazione ----------
-  async sendLoginCode(email) {
-    this.check(await this.client.auth.signInWithOtp({ email, options: { shouldCreateUser: true } }));
+  async signIn(email, password) {
+    this.check(await this.client.auth.signInWithPassword({ email, password }));
   },
 
-  async verifyLoginCode(email, token) {
-    this.check(await this.client.auth.verifyOtp({ email, token, type: "email" }));
+  /** Crea l'account. Ritorna true se l'utente è già dentro, false se deve confermare l'email */
+  async signUp(email, password) {
+    if (String(password || "").length < 6) throw new Error("La password deve avere almeno 6 caratteri.");
+    const data = this.check(await this.client.auth.signUp({
+      email,
+      password,
+      options: { emailRedirectTo: window.location.origin + window.location.pathname }
+    }));
+    return !!(data && data.session);
   },
 
   async signOut() {

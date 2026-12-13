@@ -17,24 +17,20 @@ I dati di allenamento restano in `localStorage` come prima: il cloud viene usato
 ### Nota iPhone (importante)
 Sul iPhone la PWA installata nella schermata Home ha uno **storage separato da Safari**. Un link aperto da Messaggi/WhatsApp si apre in Safari, non nell'app installata. Per questo:
 - la schermata di importazione mostra il pulsante **"Copia codice"**: lo incolli in *Amici → Importa da codice* dentro l'app installata;
-- il login cloud usa un **codice a 6 cifre via email** (non un magic link, che aprirebbe Safari).
+- il login cloud usa **email + password** direttamente nell'app (un magic link aprirebbe Safari).
 
 ## Attivare il livello 2 (≈10 minuti)
 
-1. Vai su https://supabase.com → **New project** (regione: Frankfurt/EU). Annota la password DB.
-2. **SQL Editor → New query**: incolla il contenuto di `supabase/schema.sql` → **Run**.
-3. **Authentication → Providers → Email**: verifica che sia abilitato (è il default; il codice OTP conferma già l'indirizzo).
-4. **Authentication → Email Templates → Magic Link**: sostituisci il corpo con, ad esempio:
-   ```html
-   <h2>Il tuo codice HEVYTRACK</h2>
-   <p>Inserisci questo codice nell'app: <strong>{{ .Token }}</strong></p>
-   ```
-   (senza `{{ .Token }}` l'email contiene solo un link e l'accesso via codice non funziona).
-5. **Authentication → URL Configuration → Site URL**: l'URL dove è pubblicata l'app (es. `https://<utente>.github.io/hevy-workout-tracker/`).
-6. **Settings → API**: copia *Project URL* e la chiave *anon public* in `js/cloud-config.js`.
-7. Incrementa `CACHE_NAME` in `sw.js`, commit e deploy.
+1. https://supabase.com → **New project** (regione EU).
+2. **SQL Editor → New query**: incolla `supabase/schema.sql` → **Run** (include anche i permessi `grant`).
+3. **Authentication → Sign In / Providers → Email**: disattiva **Confirm email** e salva
+   (il servizio email gratuito di Supabase non permette di modificare i modelli email e manda poche email all'ora:
+   senza conferma ci si registra subito con email + password, tutto dentro l'app).
+4. **Settings → API Keys**: copia *Project URL* e la *Publishable key* in `js/cloud-config.js`.
+5. Incrementa `CACHE_NAME` in `sw.js`, commit e deploy.
 
-> La chiave `anon` è pubblica per design: la protezione dei dati è nelle policy RLS. Non usare mai la chiave `service_role` nel frontend.
+> La chiave publishable è pubblica per design: la protezione dei dati è nelle policy RLS. Non usare mai la chiave secret/service_role nel frontend.
+> Recupero password: richiede l'invio di un'email (link), quindi per ora non è disponibile nell'app.
 
 ## Formato dei codici di condivisione
 `z` + base64url(deflate-raw(JSON)) — oppure `j` + base64url(JSON) sui browser senza `CompressionStream`.
