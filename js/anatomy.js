@@ -64,7 +64,7 @@ const Anatomy = {
    * @param {number} height - altezza
    * @param {boolean} isInteractive - se cliccabile per aprire il modale
    */
-  getSvg(muscleGroup = "Petto", width = 44, height = 44, exerciseName = "") {
+  getSvg(muscleGroup = "Petto", width = 44, height = 44, exerciseName = "", heat = null) {
     const group = this.normalizeGroup(muscleGroup, exerciseName);
     
     // Colori di evidenziazione
@@ -81,6 +81,18 @@ const Anatomy = {
     const activeFill = "#e3262f";
     const activeStroke = "#ff5a61";
     const activeGlow = "filter='url(#glowBlue)'";
+
+    // Livello 0..1 per gruppo: evidenziazione singola (1) oppure mappa di calore settimanale
+    const ACTIVE = { Petto: isChest, Schiena: isBack, Spalle: isShoulders, Gambe: isLegs, Bicipiti: isBiceps, Tricipiti: isTriceps, Addome: isAbs };
+    const level = (...groups) => Math.max(...groups.map(g => heat ? Math.max(0, Math.min(1, heat[g] || 0)) : (ACTIVE[g] ? 1 : 0)));
+    const mix = (t) => {
+      // da rosso scuro (#5c1a1f) a rosso rack (#e3262f)
+      const a = [0x5c, 0x1a, 0x1f], b = [0xe3, 0x26, 0x2f];
+      return "#" + a.map((v, i) => Math.round(v + (b[i] - v) * t).toString(16).padStart(2, "0")).join("");
+    };
+    const FILL = (...g) => { const l = level(...g); return l <= 0 ? baseFill : (heat ? mix(l) : activeFill); };
+    const STROKE = (...g) => { const l = level(...g); return l <= 0 ? baseStroke : (heat ? mix(Math.min(1, l + 0.15)) : activeStroke); };
+    const GLOW = (...g) => (!heat && level(...g) >= 1 ? activeGlow : "");
 
     return `
       <svg class="anatomy-svg" viewBox="0 0 100 120" width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
@@ -103,63 +115,63 @@ const Anatomy = {
 
           <!-- Trapezio & Spalle Posteriori/Superiori (attivo per Schiena o Spalle) -->
           <path d="M44 24 L34 27 L33 34 L45 32 Z" 
-            fill="${isBack || isShoulders ? activeFill : baseFill}" 
-            stroke="${isBack || isShoulders ? activeStroke : baseStroke}" 
-            stroke-width="1.2" ${isBack || isShoulders ? activeGlow : ""} />
+            fill="${FILL("Schiena","Spalle")}" 
+            stroke="${STROKE("Schiena","Spalle")}" 
+            stroke-width="1.2" ${GLOW("Schiena","Spalle")} />
           <path d="M56 24 L66 27 L67 34 L55 32 Z" 
-            fill="${isBack || isShoulders ? activeFill : baseFill}" 
-            stroke="${isBack || isShoulders ? activeStroke : baseStroke}" 
-            stroke-width="1.2" ${isBack || isShoulders ? activeGlow : ""} />
+            fill="${FILL("Schiena","Spalle")}" 
+            stroke="${STROKE("Schiena","Spalle")}" 
+            stroke-width="1.2" ${GLOW("Schiena","Spalle")} />
 
           <!-- Deltoidi Spalle (Esterni) -->
           <path d="M33 27 Q27 30 28 39 Q34 38 35 32 Z" 
-            fill="${isShoulders ? activeFill : baseFill}" 
-            stroke="${isShoulders ? activeStroke : baseStroke}" 
-            stroke-width="1.2" ${isShoulders ? activeGlow : ""} />
+            fill="${FILL("Spalle")}" 
+            stroke="${STROKE("Spalle")}" 
+            stroke-width="1.2" ${GLOW("Spalle")} />
           <path d="M67 27 Q73 30 72 39 Q66 38 65 32 Z" 
-            fill="${isShoulders ? activeFill : baseFill}" 
-            stroke="${isShoulders ? activeStroke : baseStroke}" 
-            stroke-width="1.2" ${isShoulders ? activeGlow : ""} />
+            fill="${FILL("Spalle")}" 
+            stroke="${STROKE("Spalle")}" 
+            stroke-width="1.2" ${GLOW("Spalle")} />
 
           <!-- Petto (Pettorali Sinistro e Destro) -->
           <path d="M36 33 Q43 32 49 34 L49 44 Q42 45 36 39 Z" 
-            fill="${isChest ? activeFill : baseFill}" 
-            stroke="${isChest ? activeStroke : baseStroke}" 
-            stroke-width="1.2" ${isChest ? activeGlow : ""} />
+            fill="${FILL("Petto")}" 
+            stroke="${STROKE("Petto")}" 
+            stroke-width="1.2" ${GLOW("Petto")} />
           <path d="M64 33 Q57 32 51 34 L51 44 Q58 45 64 39 Z" 
-            fill="${isChest ? activeFill : baseFill}" 
-            stroke="${isChest ? activeStroke : baseStroke}" 
-            stroke-width="1.2" ${isChest ? activeGlow : ""} />
+            fill="${FILL("Petto")}" 
+            stroke="${STROKE("Petto")}" 
+            stroke-width="1.2" ${GLOW("Petto")} />
 
           <!-- Dorsali / Schiena (Lats) visibili lateralmente sotto le ascelle -->
           <path d="M36 39 Q34 46 38 52 L42 50 Q40 43 42 39 Z" 
-            fill="${isBack ? activeFill : baseFill}" 
-            stroke="${isBack ? activeStroke : baseStroke}" 
-            stroke-width="1.2" ${isBack ? activeGlow : ""} />
+            fill="${FILL("Schiena")}" 
+            stroke="${STROKE("Schiena")}" 
+            stroke-width="1.2" ${GLOW("Schiena")} />
           <path d="M64 39 Q66 46 62 52 L58 50 Q60 43 58 39 Z" 
-            fill="${isBack ? activeFill : baseFill}" 
-            stroke="${isBack ? activeStroke : baseStroke}" 
-            stroke-width="1.2" ${isBack ? activeGlow : ""} />
+            fill="${FILL("Schiena")}" 
+            stroke="${STROKE("Schiena")}" 
+            stroke-width="1.2" ${GLOW("Schiena")} />
 
           <!-- Bicipiti (Braccia Anteriori) -->
           <path d="M27 38 Q24 45 27 52 L31 50 Q31 43 32 38 Z" 
-            fill="${isBiceps ? activeFill : baseFill}" 
-            stroke="${isBiceps ? activeStroke : baseStroke}" 
-            stroke-width="1.2" ${isBiceps ? activeGlow : ""} />
+            fill="${FILL("Bicipiti")}" 
+            stroke="${STROKE("Bicipiti")}" 
+            stroke-width="1.2" ${GLOW("Bicipiti")} />
           <path d="M73 38 Q76 45 73 52 L69 50 Q69 43 68 38 Z" 
-            fill="${isBiceps ? activeFill : baseFill}" 
-            stroke="${isBiceps ? activeStroke : baseStroke}" 
-            stroke-width="1.2" ${isBiceps ? activeGlow : ""} />
+            fill="${FILL("Bicipiti")}" 
+            stroke="${STROKE("Bicipiti")}" 
+            stroke-width="1.2" ${GLOW("Bicipiti")} />
 
           <!-- Tricipiti (Braccia Esterne/Posteriori) -->
           <path d="M24 36 Q21 44 24 51 L26 49 Q24 43 26 37 Z" 
-            fill="${isTriceps ? activeFill : baseFill}" 
-            stroke="${isTriceps ? activeStroke : baseStroke}" 
-            stroke-width="1.2" ${isTriceps ? activeGlow : ""} />
+            fill="${FILL("Tricipiti")}" 
+            stroke="${STROKE("Tricipiti")}" 
+            stroke-width="1.2" ${GLOW("Tricipiti")} />
           <path d="M76 36 Q79 44 76 51 L74 49 Q76 43 74 37 Z" 
-            fill="${isTriceps ? activeFill : baseFill}" 
-            stroke="${isTriceps ? activeStroke : baseStroke}" 
-            stroke-width="1.2" ${isTriceps ? activeGlow : ""} />
+            fill="${FILL("Tricipiti")}" 
+            stroke="${STROKE("Tricipiti")}" 
+            stroke-width="1.2" ${GLOW("Tricipiti")} />
 
           <!-- Avambracci -->
           <path d="M26 53 L23 68 L28 69 L30 52 Z" fill="${baseFill}" stroke="${baseStroke}" stroke-width="1" />
@@ -167,47 +179,47 @@ const Anatomy = {
 
           <!-- Addome & Core (Six-pack & Obliqui) -->
           <path d="M44 46 L49 46 L49 54 L44 54 Z" 
-            fill="${isAbs ? activeFill : baseFill}" 
-            stroke="${isAbs ? activeStroke : baseStroke}" 
-            stroke-width="1.2" ${isAbs ? activeGlow : ""} />
+            fill="${FILL("Addome")}" 
+            stroke="${STROKE("Addome")}" 
+            stroke-width="1.2" ${GLOW("Addome")} />
           <path d="M51 46 L56 46 L56 54 L51 54 Z" 
-            fill="${isAbs ? activeFill : baseFill}" 
-            stroke="${isAbs ? activeStroke : baseStroke}" 
-            stroke-width="1.2" ${isAbs ? activeGlow : ""} />
+            fill="${FILL("Addome")}" 
+            stroke="${STROKE("Addome")}" 
+            stroke-width="1.2" ${GLOW("Addome")} />
           <path d="M44 56 L49 56 L49 64 L45 64 Z" 
-            fill="${isAbs ? activeFill : baseFill}" 
-            stroke="${isAbs ? activeStroke : baseStroke}" 
-            stroke-width="1.2" ${isAbs ? activeGlow : ""} />
+            fill="${FILL("Addome")}" 
+            stroke="${STROKE("Addome")}" 
+            stroke-width="1.2" ${GLOW("Addome")} />
           <path d="M51 56 L56 56 L55 64 L51 64 Z" 
-            fill="${isAbs ? activeFill : baseFill}" 
-            stroke="${isAbs ? activeStroke : baseStroke}" 
-            stroke-width="1.2" ${isAbs ? activeGlow : ""} />
+            fill="${FILL("Addome")}" 
+            stroke="${STROKE("Addome")}" 
+            stroke-width="1.2" ${GLOW("Addome")} />
 
           <!-- Bacino & Glutei -->
           <path d="M42 63 L58 63 L59 70 L41 70 Z" 
-            fill="${isLegs ? activeFill : baseFill}" 
-            stroke="${isLegs ? activeStroke : baseStroke}" 
-            stroke-width="1.2" ${isLegs ? activeGlow : ""} />
+            fill="${FILL("Gambe")}" 
+            stroke="${STROKE("Gambe")}" 
+            stroke-width="1.2" ${GLOW("Gambe")} />
 
           <!-- Gambe: Quadricipiti / Cosce -->
           <path d="M40 70 Q38 82 41 94 L48 93 Q49 82 48 70 Z" 
-            fill="${isLegs ? activeFill : baseFill}" 
-            stroke="${isLegs ? activeStroke : baseStroke}" 
-            stroke-width="1.2" ${isLegs ? activeGlow : ""} />
+            fill="${FILL("Gambe")}" 
+            stroke="${STROKE("Gambe")}" 
+            stroke-width="1.2" ${GLOW("Gambe")} />
           <path d="M60 70 Q62 82 59 94 L52 93 Q51 82 52 70 Z" 
-            fill="${isLegs ? activeFill : baseFill}" 
-            stroke="${isLegs ? activeStroke : baseStroke}" 
-            stroke-width="1.2" ${isLegs ? activeGlow : ""} />
+            fill="${FILL("Gambe")}" 
+            stroke="${STROKE("Gambe")}" 
+            stroke-width="1.2" ${GLOW("Gambe")} />
 
           <!-- Gambe: Polpacci -->
           <path d="M41 95 Q38 104 42 114 L46 114 Q48 104 46 95 Z" 
-            fill="${isLegs ? activeFill : baseFill}" 
-            stroke="${isLegs ? activeStroke : baseStroke}" 
-            stroke-width="1.2" ${isLegs ? activeGlow : ""} />
+            fill="${FILL("Gambe")}" 
+            stroke="${STROKE("Gambe")}" 
+            stroke-width="1.2" ${GLOW("Gambe")} />
           <path d="M59 95 Q62 104 58 114 L54 114 Q52 104 54 95 Z" 
-            fill="${isLegs ? activeFill : baseFill}" 
-            stroke="${isLegs ? activeStroke : baseStroke}" 
-            stroke-width="1.2" ${isLegs ? activeGlow : ""} />
+            fill="${FILL("Gambe")}" 
+            stroke="${STROKE("Gambe")}" 
+            stroke-width="1.2" ${GLOW("Gambe")} />
 
         </g>
       </svg>

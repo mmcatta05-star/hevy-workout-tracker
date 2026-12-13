@@ -6,7 +6,8 @@ const STORAGE_KEYS = {
   ROUTINES: "hevy_routines_v1",
   HISTORY: "hevy_history_v1",
   ACTIVE_WORKOUT: "hevy_active_workout_v1",
-  SETTINGS: "hevy_settings_v1"
+  SETTINGS: "hevy_settings_v1",
+  MACHINE_NOTES: "hevy_machine_notes_v1"
 };
 
 const Store = {
@@ -111,10 +112,11 @@ const Store = {
             // Aggiorna le serie target con i valori eseguiti completati
             const completedSets = sessionEx.sets.filter(s => s.completed);
             if (completedSets.length > 0) {
-              targetEx.sets = completedSets.map(s => ({
-                weight: Number(s.weight) || 0,
-                reps: Number(s.reps) || 0
-              }));
+              targetEx.sets = completedSets.map(s => {
+                const out = { weight: Number(s.weight) || 0, reps: Number(s.reps) || 0 };
+                if (s.type) out.type = s.type;
+                return out;
+              });
               changed = true;
             }
           }
@@ -168,7 +170,7 @@ const Store = {
       const found = session.exercises.find(e => this.isExerciseNameMatch(e.name, exerciseName));
       if (found && found.sets) {
         for (const s of found.sets) {
-          if (s.completed && Number(s.weight) > 0) {
+          if (this.isWorkingSet(s) && Number(s.weight) > 0) {
             hasCompletedSets = true;
             const w = Number(s.weight);
             const reps = Number(s.reps) || 0;
@@ -241,7 +243,7 @@ const Store = {
       return null;
     }
 
-    const pastSets = lastSession.exercise.sets.filter(s => s.completed);
+    const pastSets = lastSession.exercise.sets.filter(s => this.isWorkingSet(s));
     if (pastSets.length === 0) return null;
 
     // Controlla se tutte le serie sono state completate
@@ -274,6 +276,101 @@ const Store = {
     }
   },
 
+  // --- TIPI DI SERIE ---
+  /** Serie "di lavoro": completata e non di riscaldamento (conta per volume, record, progressione) */
+  isWorkingSet(s) {
+    return !!(s && s.completed && s.type !== "warmup");
+  },
+
+  // --- NOTE FISSE PER MACCHINARIO (regolazioni sedile, schienale, presa...) ---
+  getMachineNotes() {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_KEYS.MACHINE_NOTES) || "{}") || {};
+    } catch (e) {
+      return {};
+    }
+  },
+
+  getMachineNote(exerciseName = "") {
+    const key = String(exerciseName).trim().toLowerCase();
+    return this.getMachineNotes()[key] || "";
+  },
+
+  setMachineNote(exerciseName = "", text = "") {
+    const key = String(exerciseName).trim().toLowerCase();
+    if (!key) return;
+    const all = this.getMachineNotes();
+    const clean = String(text || "").trim().slice(0, 200);
+    if (clean) all[key] = clean;
+    else delete all[key];
+    localStorage.setItem(STORAGE_KEYS.MACHINE_NOTES, JSON.stringify(all));
+  },
+
+  // --- STATISTICHE SETTIMANALI ---
+  /** Lunedì 00:00 della settimana che contiene la data */
+  startOfWeek(date = new Date()) {
+    const d = new Date(date);
+    d.setHours(0, 0, 0, 0);
+    const day = (d.getDay() + 6) % 7; // 0 = lunedì
+    d.setDate(d.getDate() - day);
+    return d;
+  },
+
+  dayKey(date) {
+    const d = new Date(date);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  },
+
+  /** Insieme dei giorni (YYYY-MM-DD) con almeno un allenamento */
+  getWorkoutDays() {
+    const days = new Set();
+    this.getHistory().forEach(h => { if (h.date) days.add(this.dayKey(h.date)); });
+    return days;
+  },
+
+  /**
+   * Settimane consecutive (fino a quella attuale) in cui è stato raggiunto l'obiettivo.
+   * La settimana in corso conta solo se l'obiettivo è già raggiunto (non interrompe la serie se non ancora finita).
+   */
+  getWeeklyStreak(goal = 3) {
+    const counts = {};
+    this.getHistory().forEach(h => {
+      if (!h.date) return;
+      const k = this.dayKey(this.startOfWeek(h.date));
+      counts[k] = (counts[k] || 0) + 1;
+    });
+    let streak = 0;
+    const cursor = this.startOfWeek(new Date());
+    const thisWeek = counts[this.dayKey(cursor)] || 0;
+    if (thisWeek >= goal) streak++;
+    cursor.setDate(cursor.getDate() - 7);
+    for (let i = 0; i < 520; i++) {
+      if ((counts[this.dayKey(cursor)] || 0) >= goal) {
+        streak++;
+        cursor.setDate(cursor.getDate() - 7);
+      } else {
+        break;
+      }
+    }
+    return { streak, thisWeek };
+  },
+
+  /** Serie di lavoro completate per gruppo muscolare negli ultimi `days` giorni */
+  getMuscleSetsLastDays(days = 7) {
+    const since = Date.now() - days * 86400000;
+    const counts = {};
+    this.getHistory().forEach(h => {
+      if (!h.date || new Date(h.date).getTime() < since) return;
+      (h.exercises || []).forEach(ex => {
+        const n = (ex.sets || []).filter(s => this.isWorkingSet(s)).length;
+        if (!n) return;
+        const g = typeof detectMuscleGroup === "function" ? detectMuscleGroup(ex.name) : "Altro";
+        counts[g] = (counts[g] || 0) + n;
+      });
+    });
+    return counts;
+  },
+
   // --- CALCOLO 1RM EPLEY & VOLUME ---
   calculate1RM(weight, reps) {
     const w = Number(weight) || 0;
@@ -287,6 +384,7 @@ const Store = {
   calculateVolume(sets = []) {
     return sets.reduce((sum, s) => {
       if (!s.completed && s.completed !== undefined) return sum;
+      if (s.type === "warmup") return sum;
       const w = Number(s.weight) || 0;
       const r = Number(s.reps) || 0;
       return sum + (w * r);
@@ -337,7 +435,8 @@ const Store = {
       exportedAt: new Date().toISOString(),
       routines: this.getRoutines(),
       history: this.getHistory(),
-      settings: this.getSettings()
+      settings: this.getSettings(),
+      machineNotes: this.getMachineNotes()
     };
     return JSON.stringify(backup, null, 2);
   },
@@ -351,6 +450,9 @@ const Store = {
       this.setRoutines(data.routines);
       this.setHistory(data.history);
       if (data.settings) this.setSettings(data.settings);
+      if (data.machineNotes && typeof data.machineNotes === "object") {
+        localStorage.setItem(STORAGE_KEYS.MACHINE_NOTES, JSON.stringify(data.machineNotes));
+      }
       return { success: true, countRoutines: data.routines.length, countHistory: data.history.length };
     } catch (err) {
       return { success: false, error: err.message };

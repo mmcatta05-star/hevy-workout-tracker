@@ -3,7 +3,7 @@
  * Gestisce caching offline per installazione PWA
  */
 
-const CACHE_NAME = "hevy-gym-v5"; // v5: tema rosso, modifica scheda in allenamento, badge PR sulla serie
+const CACHE_NAME = "hevy-gym-v6"; // v6: dischi, riscaldamento/drop set, note macchinario, settimana e muscoli
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",

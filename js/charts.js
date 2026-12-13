@@ -125,7 +125,7 @@ const ChartsManager = {
         return n === normTarget || n.includes(normTarget) || normTarget.includes(n);
       });
       if (ex && ex.sets) {
-        const validSets = ex.sets.filter(s => s.completed && Number(s.weight) > 0);
+        const validSets = ex.sets.filter(s => Store.isWorkingSet(s) && Number(s.weight) > 0);
         if (validSets.length > 0) {
           const maxW = Math.max(...validSets.map(s => Number(s.weight)));
           let sessionMax1RM = 0;

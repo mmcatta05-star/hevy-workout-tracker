@@ -131,6 +131,7 @@ const App = {
     } else if (viewId === "view-active") {
       this.renderActiveWorkout();
     } else if (viewId === "view-stats") {
+      this.renderStatsOverview();
       ChartsManager.populateSelectors();
       ChartsManager.renderCurrentCharts();
       this.renderHistoryList();
@@ -418,12 +419,11 @@ const App = {
         name: ex.name,
         notes: ex.notes || "",
         restSeconds: ex.restSeconds || 90,
-        sets: (ex.sets || []).map((s, idx) => ({
-          setNumber: idx + 1,
-          weight: s.weight,
-          reps: s.reps,
-          completed: false
-        }))
+        sets: (ex.sets || []).map((s, idx) => {
+          const out = { setNumber: idx + 1, weight: s.weight, reps: s.reps, completed: false };
+          if (s.type) out.type = s.type;
+          return out;
+        })
       }))
     };
 
@@ -483,7 +483,7 @@ const App = {
    */
   generatePRBadgesHtml(exerciseName, sets = [], exIdx = null) {
     // Contano solo le serie spuntate: il record "nasce" quando la serie è finita
-    const prs = Store.checkExercisePRs(exerciseName, (sets || []).filter(s => s.completed));
+    const prs = Store.checkExercisePRs(exerciseName, (sets || []).filter(s => Store.isWorkingSet(s)));
     let badges = [];
 
     if (prs.isMaxWeightPR) {
@@ -518,7 +518,7 @@ const App = {
     if (!hist.hasHistory) return flags;
     let bestW = -1, bestWIdx = -1, bestV = -1, bestVIdx = -1;
     ex.sets.forEach((s, i) => {
-      if (!s.completed) return;
+      if (!Store.isWorkingSet(s)) return;
       const w = Number(s.weight) || 0;
       const v = w * (Number(s.reps) || 0);
       if (w > bestW) { bestW = w; bestWIdx = i; }
@@ -601,7 +601,7 @@ const App = {
         totalAllSets++;
         if (s.completed) {
           totalCompletedSets++;
-          totalVolume += (Number(s.weight) || 0) * (Number(s.reps) || 0);
+          if (s.type !== "warmup") totalVolume += (Number(s.weight) || 0) * (Number(s.reps) || 0);
         }
       });
     });
@@ -625,7 +625,7 @@ const App = {
       <div class="workout-edit-banner">
         <div>
           <strong>Stai modificando la scheda</strong>
-          <span>Riordina gli esercizi, elimina serie, cambia i recuperi. Tocca il nome in alto per rinominarla.</span>
+          <span>Riordina gli esercizi, elimina serie, cambia i recuperi. Tocca il nome in alto per rinominarla. Il numero di una serie, toccato, la segna come riscaldamento (R) o drop set (D).</span>
         </div>
         <div class="workout-edit-banner-actions">
           <button type="button" class="btn btn-secondary btn-sm" onclick="App.saveActiveToRoutine()">Salva nella scheda</button>
@@ -668,9 +668,9 @@ const App = {
               </button>`;
 
         return `
-          <div class="set-row ${s.completed ? 'completed' : ''}" id="row-${exIdx}-${sIdx}">
-            <div class="set-num-badge">
-              <span class="set-num">${sIdx + 1}</span>
+          <div class="set-row ${s.completed ? 'completed' : ''} ${s.type ? 'set-type-' + s.type : ''}" id="row-${exIdx}-${sIdx}">
+            <div class="set-num-badge" onclick="App.cycleSetType(${exIdx}, ${sIdx})" role="button" tabindex="0" title="Tocca per segnare riscaldamento (R) o drop set (D)">
+              <span class="set-num" id="set-num-${exIdx}-${sIdx}">${this.setLabel(ex.sets, sIdx)}</span>
               <span class="set-pr-slot" id="set-pr-${exIdx}-${sIdx}" data-pr="${prCode}">${this.setPRChipsHtml(f)}</span>
             </div>
             <div class="set-prev-info" title="Prestazione sessione precedente">${prevLabel}</div>
@@ -726,7 +726,9 @@ const App = {
                   <span style="font-size: 0.75rem; color: var(--text-muted);">
                     Recupero: <strong style="color: var(--accent-blue); cursor: pointer;" onclick="App.editExerciseRest(${exIdx})">${ex.restSeconds || 90}s</strong>
                   </span>
+                  ${this.usesPlates(ex.name) ? `<button type="button" class="chip-btn" onclick="App.openPlateCalculator(${exIdx})" title="Quali dischi caricare">◎ Dischi</button>` : ""}
                 </div>
+                ${this.machineNoteHtml(ex.name, exIdx)}
 
                 <!-- Contenitore Badge PR in Tempo Reale -->
                 <div id="pr-slot-${exIdx}">${prBadgesHtml}</div>
@@ -770,6 +772,281 @@ const App = {
       editBtn.classList.toggle("active", !!this.workoutEditMode);
       editBtn.setAttribute("aria-pressed", this.workoutEditMode ? "true" : "false");
     }
+  },
+
+  // ---------- Statistiche: settimana, calendario, muscoli ----------
+  renderStatsOverview() {
+    const el = document.getElementById("stats-overview");
+    if (!el) return;
+    const settings = Store.getSettings();
+    const goal = Math.max(1, Math.min(7, Number(settings.weeklyGoal) || 3));
+    const { streak, thisWeek } = Store.getWeeklyStreak(goal);
+
+    // --- Calendario del mese ---
+    if (!this.calMonth) {
+      const now = new Date();
+      this.calMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    }
+    const month = this.calMonth;
+    const days = Store.getWorkoutDays();
+    const todayKey = Store.dayKey(new Date());
+    const first = new Date(month.getFullYear(), month.getMonth(), 1);
+    const offset = (first.getDay() + 6) % 7;
+    const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+    let cells = "";
+    for (let i = 0; i < offset; i++) cells += `<span class="cal-cell cal-empty"></span>`;
+    let monthCount = 0;
+    for (let d = 1; d <= daysInMonth; d++) {
+      const key = Store.dayKey(new Date(month.getFullYear(), month.getMonth(), d));
+      const done = days.has(key);
+      if (done) monthCount++;
+      cells += `<span class="cal-cell ${done ? "cal-done" : ""} ${key === todayKey ? "cal-today" : ""}" ${done ? 'title="Allenamento"' : ""}>${d}</span>`;
+    }
+    const monthName = month.toLocaleDateString("it-IT", { month: "long", year: "numeric" });
+
+    // --- Muscoli ultimi 7 giorni ---
+    const groups = ["Petto", "Schiena", "Spalle", "Gambe", "Bicipiti", "Tricipiti", "Addome"];
+    const counts = Store.getMuscleSetsLastDays(7);
+    const TARGET = 10; // ~10 serie a settimana per gruppo = stimolo pieno
+    const heat = {};
+    groups.forEach(g => { heat[g] = (counts[g] || 0) / TARGET; });
+    const maxCount = Math.max(TARGET, ...groups.map(g => counts[g] || 0));
+    const rows = groups.map(g => {
+      const n = counts[g] || 0;
+      return `<div class="muscle-row ${n === 0 ? "muscle-zero" : ""}">
+        <span class="muscle-name">${g}</span>
+        <span class="muscle-bar"><span style="width:${Math.round((n / maxCount) * 100)}%"></span></span>
+        <span class="muscle-count">${n}</span>
+      </div>`;
+    }).join("");
+    const neglected = groups.filter(g => (counts[g] || 0) < 4 && g !== "Addome");
+
+    const dots = Array.from({ length: goal }, (_, i) => `<span class="goal-dot ${i < thisWeek ? "on" : ""}"></span>`).join("");
+
+    el.innerHTML = `
+      <div class="card week-card">
+        <div class="week-top">
+          <div>
+            <div class="week-big">${thisWeek}<span>/${goal}</span></div>
+            <div class="week-label">allenamenti questa settimana</div>
+            <div class="goal-dots">${dots}</div>
+          </div>
+          <div class="streak-box ${streak > 0 ? "" : "streak-zero"}">
+            <div class="streak-num">${streak}</div>
+            <div class="streak-label">${streak === 1 ? "settimana" : "settimane"} di fila<br>con l'obiettivo</div>
+          </div>
+        </div>
+        <button type="button" class="chip-btn" onclick="App.editWeeklyGoal()">Cambia obiettivo (${goal} a settimana)</button>
+
+        <div class="cal-head">
+          <button type="button" class="icon-btn" onclick="App.shiftCalendar(-1)" aria-label="Mese precedente">‹</button>
+          <span class="cal-title">${monthName} <small>${monthCount} allenamenti</small></span>
+          <button type="button" class="icon-btn" onclick="App.shiftCalendar(1)" aria-label="Mese successivo">›</button>
+        </div>
+        <div class="cal-grid">
+          <span class="cal-dow">L</span><span class="cal-dow">M</span><span class="cal-dow">M</span><span class="cal-dow">G</span><span class="cal-dow">V</span><span class="cal-dow">S</span><span class="cal-dow">D</span>
+          ${cells}
+        </div>
+      </div>
+
+      <div class="card muscles-card">
+        <h3 class="muscles-title">Muscoli allenati negli ultimi 7 giorni</h3>
+        <div class="muscles-body">
+          <div class="muscles-figure">${Anatomy.getSvg("", 112, 134, "", heat)}</div>
+          <div class="muscles-list">${rows}</div>
+        </div>
+        <p class="muscles-hint">${neglected.length
+          ? `Poche serie per: <strong>${neglected.join(", ")}</strong>. Le serie di riscaldamento non contano.`
+          : "Settimana equilibrata: tutti i gruppi principali hanno almeno 4 serie."}</p>
+      </div>
+    `;
+  },
+
+  shiftCalendar(dir) {
+    const m = this.calMonth || new Date();
+    this.calMonth = new Date(m.getFullYear(), m.getMonth() + dir, 1);
+    this.renderStatsOverview();
+  },
+
+  editWeeklyGoal() {
+    const s = Store.getSettings();
+    const res = prompt("Quanti allenamenti a settimana vuoi fare? (1-7)", s.weeklyGoal || 3);
+    if (res === null) return;
+    const n = Math.max(1, Math.min(7, parseInt(res, 10) || 3));
+    s.weeklyGoal = n;
+    Store.setSettings(s);
+    this.renderStatsOverview();
+  },
+
+  // ---------- Tipi di serie: normale, riscaldamento (R), drop set (D) ----------
+  setLabel(sets, sIdx) {
+    const s = sets[sIdx];
+    if (s && s.type === "warmup") return "R";
+    if (s && s.type === "drop") return "D";
+    // Numerazione solo delle serie di lavoro
+    let n = 0;
+    for (let i = 0; i <= sIdx; i++) if (!sets[i].type || sets[i].type === "drop") n++;
+    return String(n);
+  },
+
+  cycleSetType(exIdx, sIdx) {
+    const ex = this.activeWorkout && this.activeWorkout.exercises[exIdx];
+    const set = ex && ex.sets[sIdx];
+    if (!set) return;
+    const order = [undefined, "warmup", "drop"];
+    const next = order[(order.indexOf(set.type) + 1) % order.length];
+    if (next) set.type = next; else delete set.type;
+    Store.saveActiveWorkout(this.activeWorkout);
+
+    const row = document.getElementById(`row-${exIdx}-${sIdx}`);
+    if (row) {
+      row.classList.remove("set-type-warmup", "set-type-drop");
+      if (next) row.classList.add("set-type-" + next);
+    }
+    ex.sets.forEach((_, i) => {
+      const el = document.getElementById(`set-num-${exIdx}-${i}`);
+      if (el) el.textContent = this.setLabel(ex.sets, i);
+    });
+    this.updateActiveHeaderStats();
+    this.updateSetPRChips(exIdx);
+    this.updateExercisePRsRealtime(exIdx, true);
+    const msg = { warmup: "Serie di riscaldamento: non conta per volume e record", drop: "Drop set", undefined: "Serie normale" };
+    this.showToast(msg[next]);
+  },
+
+  // ---------- Note fisse per macchinario ----------
+  machineNoteHtml(name, exIdx) {
+    const note = Store.getMachineNote(name);
+    return note
+      ? `<button type="button" class="machine-note" onclick="App.editMachineNote(${exIdx})" title="Modifica regolazioni">📌 ${this.escapeHtml(note)}</button>`
+      : `<button type="button" class="machine-note machine-note-empty" onclick="App.editMachineNote(${exIdx})">📌 Aggiungi regolazioni (sedile, schienale…)</button>`;
+  },
+
+  editMachineNote(exIdx) {
+    const ex = this.activeWorkout && this.activeWorkout.exercises[exIdx];
+    if (!ex) return;
+    const res = prompt(`Regolazioni per "${ex.name}" (ricompaiono ogni volta):`, Store.getMachineNote(ex.name));
+    if (res === null) return;
+    Store.setMachineNote(ex.name, res);
+    this.renderActiveWorkout();
+    this.showToast(res.trim() ? "Regolazioni salvate." : "Regolazioni rimosse.");
+  },
+
+  // ---------- Calcolatore dischi ----------
+  PLATE_SIZES: [25, 20, 15, 10, 5, 2.5, 1.25],
+  PLATE_COLORS: { 25: "#e3262f", 20: "#2563eb", 15: "#f2b705", 10: "#16a34a", 5: "#f4efea", 2.5: "#3a3133", 1.25: "#a8a29e" },
+
+  usesPlates(name = "") {
+    const meta = this.getExerciseMeta(name);
+    if (meta && meta.equipmentType === "plate-loaded") return true;
+    return /bilanciere|barbell|smith|carico libero|plate|landmine|t-bar/i.test(name);
+  },
+
+  defaultPlateBase(name = "") {
+    const saved = (Store.getSettings().plateBase || {})[name.toLowerCase()];
+    if (typeof saved === "number") return saved;
+    const meta = this.getExerciseMeta(name);
+    if (meta && meta.equipmentType === "plate-loaded") return 0;
+    if (/ez/i.test(name)) return 10;
+    return 20;
+  },
+
+  /** Dischi per lato (algoritmo goloso sui dischi disponibili) */
+  computePlates(total, base) {
+    let perSide = (Number(total) - Number(base)) / 2;
+    if (!(perSide > 0)) return { perSide: 0, plates: [], rest: 0 };
+    const plates = [];
+    for (const p of this.PLATE_SIZES) {
+      while (perSide >= p - 1e-9) {
+        plates.push(p);
+        perSide = Math.round((perSide - p) * 1000) / 1000;
+      }
+    }
+    return { perSide: (Number(total) - Number(base)) / 2, plates, rest: perSide };
+  },
+
+  openPlateCalculator(exIdx) {
+    const ex = this.activeWorkout && this.activeWorkout.exercises[exIdx];
+    if (!ex) return;
+    const firstTodo = ex.sets.find(s => !s.completed) || ex.sets[ex.sets.length - 1] || { weight: 60 };
+    this.plateCtx = { exIdx, name: ex.name, weight: Number(firstTodo.weight) || 0, base: this.defaultPlateBase(ex.name) };
+
+    let modal = document.getElementById("modal-plates");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.className = "modal-overlay";
+      modal.id = "modal-plates";
+      modal.innerHTML = `
+        <div class="modal-content">
+          <div class="modal-header">
+            <div style="min-width:0;">
+              <h3 class="modal-title">Dischi da caricare</h3>
+              <div id="plates-ex-name" class="share-subtitle"></div>
+            </div>
+            <button type="button" class="icon-btn close-modal-btn" aria-label="Chiudi">✕</button>
+          </div>
+          <div class="modal-body">
+            <label class="form-label" for="plates-weight">Peso totale (kg)</label>
+            <input type="number" inputmode="decimal" step="0.5" id="plates-weight" class="form-input plates-weight-input">
+            <div class="form-label" style="margin-top: 14px;">Peso di partenza</div>
+            <div class="plates-base-row" id="plates-base-row">
+              <button type="button" class="filter-chip" data-base="20">Bilanciere 20</button>
+              <button type="button" class="filter-chip" data-base="15">Bilanciere 15</button>
+              <button type="button" class="filter-chip" data-base="10">EZ 10</button>
+              <button type="button" class="filter-chip" data-base="0">Solo dischi</button>
+            </div>
+            <div id="plates-result" class="plates-result"></div>
+          </div>
+        </div>`;
+      document.body.appendChild(modal);
+      modal.querySelector(".close-modal-btn").addEventListener("click", () => modal.classList.remove("open"));
+      modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.remove("open"); });
+      modal.querySelector("#plates-weight").addEventListener("input", (e) => {
+        this.plateCtx.weight = Number(e.target.value) || 0;
+        this.renderPlateResult();
+      });
+      modal.querySelectorAll("[data-base]").forEach(b => b.addEventListener("click", () => {
+        this.plateCtx.base = Number(b.dataset.base);
+        const st = Store.getSettings();
+        st.plateBase = st.plateBase || {};
+        st.plateBase[this.plateCtx.name.toLowerCase()] = this.plateCtx.base;
+        Store.setSettings(st);
+        this.renderPlateResult();
+      }));
+    }
+    modal.querySelector("#plates-ex-name").textContent = ex.name;
+    modal.querySelector("#plates-weight").value = this.plateCtx.weight;
+    this.renderPlateResult();
+    modal.classList.add("open");
+  },
+
+  renderPlateResult() {
+    const ctx = this.plateCtx;
+    const out = document.getElementById("plates-result");
+    if (!ctx || !out) return;
+    document.querySelectorAll("#plates-base-row [data-base]").forEach(b => {
+      b.classList.toggle("active", Number(b.dataset.base) === ctx.base);
+    });
+    const r = this.computePlates(ctx.weight, ctx.base);
+    if (ctx.weight <= ctx.base) {
+      out.innerHTML = `<p class="plates-note">Con ${ctx.base} kg di partenza non servono dischi.</p>`;
+      return;
+    }
+    const discs = r.plates.map(p => {
+      const h = 34 + p * 2.2;
+      const w = p >= 10 ? 16 : 11;
+      return `<span class="plate-disc" style="height:${h}px; width:${w}px; background:${this.PLATE_COLORS[p]};" title="${p} kg"></span>`;
+    }).join("");
+    const counts = {};
+    r.plates.forEach(p => { counts[p] = (counts[p] || 0) + 1; });
+    const list = Object.keys(counts).map(Number).sort((a, b) => b - a)
+      .map(p => `<li><span class="plate-dot" style="background:${this.PLATE_COLORS[p]}"></span><strong>${counts[p]} ×</strong> ${String(p).replace(".", ",")} kg</li>`).join("");
+    out.innerHTML = `
+      <div class="plates-per-side">Per lato: <strong>${String(r.perSide).replace(".", ",")} kg</strong></div>
+      <div class="plates-visual"><span class="plate-bar"></span>${discs}<span class="plate-collar"></span></div>
+      <ul class="plates-list">${list}</ul>
+      ${r.rest > 0 ? `<p class="plates-note">Mancano ${String(r.rest).replace(".", ",")} kg per lato: con dischi standard (25…1,25) non si arriva esattamente a questo peso.</p>` : ""}
+    `;
   },
 
   // ---------- Modifica della scheda durante l'allenamento ----------
@@ -832,9 +1109,11 @@ const App = {
         sets: (ex.sets || []).map((s, sIdx) => {
           // Se non si vogliono aggiornare i carichi, le serie già presenti mantengono i valori della scheda
           const oldSet = keepOldLoads && old && old.sets ? old.sets[sIdx] : null;
-          return oldSet
+          const out = oldSet
             ? { weight: Number(oldSet.weight) || 0, reps: Number(oldSet.reps) || 0 }
             : { weight: Number(s.weight) || 0, reps: Number(s.reps) || 0 };
+          if (s.type) out.type = s.type;
+          return out;
         })
       };
     });
@@ -993,7 +1272,7 @@ const App = {
         totalSets++;
         if (s.completed) {
           totalCompleted++;
-          totalVolume += (Number(s.weight) || 0) * (Number(s.reps) || 0);
+          if (s.type !== "warmup") totalVolume += (Number(s.weight) || 0) * (Number(s.reps) || 0);
         }
       });
     });
@@ -1073,19 +1352,23 @@ const App = {
       const completedSets = (ex.sets || []).filter(s => s.completed);
       if (completedSets.length > 0) {
         completedSetsCount += completedSets.length;
-        completedSets.forEach(s => {
+        completedSets.filter(s => s.type !== "warmup").forEach(s => {
           totalVolume += (Number(s.weight) || 0) * (Number(s.reps) || 0);
         });
       }
       exercisesData.push({
         name: ex.name,
         notes: ex.notes || "",
-        sets: (ex.sets || []).map(s => ({
-          setNumber: s.setNumber,
-          weight: Number(s.weight) || 0,
-          reps: Number(s.reps) || 0,
-          completed: !!s.completed
-        }))
+        sets: (ex.sets || []).map(s => {
+          const out = {
+            setNumber: s.setNumber,
+            weight: Number(s.weight) || 0,
+            reps: Number(s.reps) || 0,
+            completed: !!s.completed
+          };
+          if (s.type) out.type = s.type;
+          return out;
+        })
       });
     });
 
@@ -1100,7 +1383,7 @@ const App = {
     // Raccoglie tutti i record personali battuti
     const newPRs = [];
     exercisesData.forEach(ex => {
-      const prs = Store.checkExercisePRs(ex.name, ex.sets.filter(s => s.completed));
+      const prs = Store.checkExercisePRs(ex.name, ex.sets.filter(s => Store.isWorkingSet(s)));
       if (prs.isMaxWeightPR) {
         newPRs.push(`💪 ${ex.name}: Nuovo record di carico ${prs.currentMaxWeight} kg (prec: ${prs.prevMaxWeight} kg)!`);
       }
@@ -1505,7 +1788,7 @@ const App = {
         const mGroup = detectMuscleGroup(ex.name);
         
         // Calcola se questo esercizio ha avuto un PR in questa sessione
-        const prs = Store.checkExercisePRs(ex.name, (ex.sets || []).filter(s => s.completed), item.id);
+        const prs = Store.checkExercisePRs(ex.name, (ex.sets || []).filter(s => Store.isWorkingSet(s)), item.id);
         const prBadges = [];
         if (prs.isMaxWeightPR) prBadges.push(`<span class="pr-badge pr-badge-weight" style="font-size: 0.65rem; padding: 1px 6px;">💪 PR ${prs.currentMaxWeight}kg</span>`);
         if (prs.isMaxVolumePR) prBadges.push(`<span class="pr-badge pr-badge-volume" style="font-size: 0.65rem; padding: 1px 6px;">⭐ Record ${prs.currentMaxVolume}kg</span>`);
