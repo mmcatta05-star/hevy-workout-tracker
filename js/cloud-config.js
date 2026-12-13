@@ -10,6 +10,6 @@
  * NON inserire mai la chiave "service_role".
  */
 window.HEVY_CLOUD_CONFIG = {
-  supabaseUrl: "",
-  supabaseAnonKey: ""
+  supabaseUrl: "https://ilpchuxlfokjtpxtgacn.supabase.co",
+  supabaseAnonKey: "sb_publishable_ArmyVEG3UQfoFBuZWKKN2Q_nrX2hJUp"
 };

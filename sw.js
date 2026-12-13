@@ -3,7 +3,7 @@
  * Gestisce caching offline per installazione PWA
  */
 
-const CACHE_NAME = "hevy-gym-v6"; // v6: dischi, riscaldamento/drop set, note macchinario, settimana e muscoli
+const CACHE_NAME = "hevy-gym-v7"; // v7: amici online collegati a Supabase
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",

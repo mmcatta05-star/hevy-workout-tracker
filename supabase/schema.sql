@@ -83,3 +83,12 @@ create policy "shared_insert_own" on public.shared_items
   for insert to authenticated with check (owner = auth.uid());
 create policy "shared_delete_own" on public.shared_items
   for delete to authenticated using (owner = auth.uid());
+
+-- ============================================================================
+-- PERMESSI (necessari sui progetti dove le nuove tabelle non sono esposte in automatico)
+-- Solo gli utenti autenticati accedono; le policy RLS sopra decidono cosa vedono.
+-- ============================================================================
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.profiles, public.friendships, public.shared_items to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on function public.are_friends(uuid, uuid) to authenticated;
