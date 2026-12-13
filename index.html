@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="HevyTracker">
-  <meta name="theme-color" content="#09090b">
+  <meta name="theme-color" content="#161314">
   
   <!-- Manifest PWA e Icone -->
   <link rel="manifest" href="manifest.json">
@@ -93,13 +93,18 @@
             <div class="workout-live-bar">
               <div class="workout-live-info">
                 <h2 id="active-routine-name" class="workout-live-title">Full Body A</h2>
-                <span class="workout-stats-pill" id="active-summary-stats">0 serie • 0 kg</span>
+                <div class="workout-live-meta">
+                  <div class="workout-timer-box">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    <span id="active-elapsed-time">00:00</span>
+                  </div>
+                  <span class="workout-stats-pill" id="active-summary-stats" title="Serie completate e volume">0 serie • 0 kg</span>
+                </div>
               </div>
               <div class="workout-live-actions">
-                <div class="workout-timer-box">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                  <span id="active-elapsed-time">00:00</span>
-                </div>
+                <button type="button" id="btn-toggle-workout-edit" class="workout-edit-btn" aria-pressed="false" aria-label="Modifica la scheda durante l'allenamento" title="Modifica scheda">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                </button>
                 <button id="btn-finish-workout" class="btn btn-success btn-finish-compact" aria-label="Termina allenamento e salva">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12"/></svg>
                   Termina
@@ -406,10 +411,14 @@
           <!-- Eventuali nuovi Record Personali -->
         </div>
 
-        <div class="card" style="text-align: left; background: var(--bg-input);">
+        <div class="card summary-options" style="text-align: left; background: var(--bg-input);">
           <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 0.85rem;">
-            <input type="checkbox" id="chk-update-routine-loads" checked style="width: 18px; height: 18px;">
-            <span>Aggiorna i carichi di riferimento della routine con quelli completati oggi</span>
+            <input type="checkbox" id="chk-update-routine-loads" checked style="width: 18px; height: 18px; flex-shrink: 0;">
+            <span>Aggiorna i carichi della scheda con quelli completati oggi</span>
+          </label>
+          <label id="summary-structure-wrap" style="display: none; align-items: center; gap: 10px; cursor: pointer; font-size: 0.85rem; margin-top: 12px;">
+            <input type="checkbox" id="chk-update-routine-structure" style="width: 18px; height: 18px; flex-shrink: 0;">
+            <span id="summary-structure-label">Salva nella scheda le modifiche di oggi</span>
           </label>
         </div>
       </div>

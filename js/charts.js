@@ -187,11 +187,11 @@ const ChartsManager = {
       datasets.push({
         label: "Carico Max (kg)",
         data: maxWeights,
-        borderColor: "#3b82f6",
-        backgroundColor: "rgba(59, 130, 246, 0.15)",
+        borderColor: "#e3262f",
+        backgroundColor: "rgba(227, 38, 47, 0.15)",
         borderWidth: 3,
         tension: 0.35,
-        pointBackgroundColor: "#3b82f6",
+        pointBackgroundColor: "#e3262f",
         pointBorderColor: "#ffffff",
         pointRadius: 5,
         pointHoverRadius: 8,
@@ -203,12 +203,12 @@ const ChartsManager = {
       datasets.push({
         label: "1RM Stimato (Epley)",
         data: oneRMs,
-        borderColor: "#10b981",
-        backgroundColor: "rgba(16, 185, 129, 0.15)",
+        borderColor: "#f2b705",
+        backgroundColor: "rgba(242, 183, 5, 0.15)",
         borderWidth: 3,
         borderDash: metric === "both" ? [5, 4] : [],
         tension: 0.35,
-        pointBackgroundColor: "#10b981",
+        pointBackgroundColor: "#f2b705",
         pointBorderColor: "#ffffff",
         pointRadius: 5,
         pointHoverRadius: 8,
@@ -330,11 +330,11 @@ const ChartsManager = {
             {
               label: "Volume Totale (kg)",
               data: volumes,
-              backgroundColor: "rgba(59, 130, 246, 0.75)",
-              borderColor: "#3b82f6",
+              backgroundColor: "rgba(227, 38, 47, 0.75)",
+              borderColor: "#e3262f",
               borderWidth: 1.5,
               borderRadius: 6,
-              hoverBackgroundColor: "#2563eb"
+              hoverBackgroundColor: "#a3141c"
             }
           ]
         },

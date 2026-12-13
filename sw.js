@@ -3,11 +3,18 @@
  * Gestisce caching offline per installazione PWA
  */
 
-const CACHE_NAME = "hevy-gym-v4"; // v4: amici/condivisione, nuovo catalogo e icone, timer con vibrazione
+const CACHE_NAME = "hevy-gym-v5"; // v5: tema rosso, modifica scheda in allenamento, badge PR sulla serie
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
   "./css/style.css",
+  "./fonts/barlow-latin-400-normal.woff2",
+  "./fonts/barlow-latin-500-normal.woff2",
+  "./fonts/barlow-latin-600-normal.woff2",
+  "./fonts/barlow-latin-700-normal.woff2",
+  "./fonts/barlow-condensed-latin-600-normal.woff2",
+  "./fonts/barlow-condensed-latin-700-normal.woff2",
+  "./fonts/barlow-condensed-latin-800-normal.woff2",
   "./js/data.js",
   "./js/anatomy.js",
   "./js/store.js",

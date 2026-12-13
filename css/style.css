@@ -1456,3 +1456,624 @@ body.rest-timer-open #app {
   background: rgba(59, 130, 246, 0.05);
   border-color: rgba(59, 130, 246, 0.2);
 }
+
+/* ==========================================================================
+   TEMA "RACK ROSSO" (v5)
+   Linguaggio della sala pesi: telai rossi dei macchinari, ghisa, numeri
+   stampati sui dischi. Il rosso è struttura (telaio, barra allenamento,
+   serie fatte); l'oro è riservato ai record.
+   Palette: Ghisa #161314 · Telaio #211C1D · Acciaio #2E2729
+            Rosso rack #E3262F · Rosso scuro #A3141C · Gesso #F4EFEA · Disco oro #F2B705
+   ========================================================================== */
+@font-face { font-family: "Barlow"; font-weight: 400; font-style: normal; font-display: swap; src: url("../fonts/barlow-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 500; font-style: normal; font-display: swap; src: url("../fonts/barlow-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 600; font-style: normal; font-display: swap; src: url("../fonts/barlow-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 700; font-style: normal; font-display: swap; src: url("../fonts/barlow-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; font-style: normal; font-display: swap; src: url("../fonts/barlow-condensed-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; font-style: normal; font-display: swap; src: url("../fonts/barlow-condensed-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 800; font-style: normal; font-display: swap; src: url("../fonts/barlow-condensed-latin-800-normal.woff2") format("woff2"); }
+
+:root {
+  --bg-app: #161314;
+  --bg-surface: #1b1718;
+  --bg-card: #211c1d;
+  --bg-card-hover: #2a2425;
+  --bg-input: #2e2729;
+  --border-subtle: #3a3133;
+  --border-focus: #e3262f;
+
+  --text-primary: #f4efea;
+  --text-secondary: #b8adae;
+  --text-muted: #8a7e80;
+
+  --red: #e3262f;
+  --red-deep: #a3141c;
+  --red-ink: #5c0b10;
+  --red-wash: rgba(227, 38, 47, 0.14);
+  --gold: #f2b705;
+
+  /* I vecchi nomi restano per compatibilità: ora puntano alla palette rossa */
+  --accent-blue: var(--red);
+  --accent-blue-hover: var(--red-deep);
+  --accent-green: var(--red);
+  --accent-green-bg: var(--red-wash);
+  --accent-gold: var(--gold);
+  --accent-gold-bg: rgba(242, 183, 5, 0.12);
+  --accent-red: #ff5a61;
+  --accent-red-bg: rgba(255, 90, 97, 0.1);
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  --font-sans: "Barlow", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Barlow Condensed", "Barlow", -apple-system, sans-serif;
+  /* I numeri (kg, reps, tempi) usano il condensato con cifre tabellari, come i numeri stampati sui dischi */
+  --font-mono: "Barlow Condensed", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+html, body {
+  font-feature-settings: "tnum" 1;
+}
+
+:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+/* ---------- Header & marchio ---------- */
+.app-header {
+  background-color: rgba(22, 19, 20, 0.94);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.brand-logo-icon {
+  width: 30px;
+  height: 30px;
+  background: var(--red);
+  border-radius: 4px;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 19px;
+  box-shadow: inset 0 -3px 0 var(--red-deep);
+}
+
+.brand-title {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  line-height: 1;
+}
+
+.brand-title span {
+  color: var(--red);
+}
+
+.section-title {
+  font-family: var(--font-display);
+  font-size: 2.1rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+.section-subtitle {
+  margin-top: 4px;
+}
+
+.modal-title,
+.routine-title,
+.exercise-title,
+.friends-section-title {
+  font-family: var(--font-display);
+  letter-spacing: 0.005em;
+}
+
+.modal-title { font-size: 1.4rem; font-weight: 800; }
+.routine-title { font-size: 1.45rem; font-weight: 800; line-height: 1.1; }
+.exercise-title { font-size: 1.25rem; font-weight: 700; line-height: 1.15; }
+.friends-section-title { font-size: 1.15rem; font-weight: 700; color: var(--text-primary); }
+
+/* ---------- Bottoni ---------- */
+.btn {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.btn-primary {
+  background-color: var(--red);
+  color: #fff;
+  box-shadow: inset 0 -2px 0 var(--red-deep);
+}
+
+.btn-primary:active {
+  background-color: var(--red-deep);
+  box-shadow: none;
+}
+
+.btn-secondary {
+  background-color: var(--bg-input);
+  border-color: var(--border-subtle);
+}
+
+.btn-danger {
+  background: transparent;
+  border-color: rgba(255, 90, 97, 0.35);
+}
+
+/* ---------- Schede (routine) ed esercizi: il "telaio" rosso a sinistra ---------- */
+.routine-card,
+.exercise-box {
+  border-left: 3px solid var(--red);
+  border-radius: 4px var(--radius-md) var(--radius-md) 4px;
+}
+
+.routine-exercise-preview {
+  border-left: none;
+  background-color: rgba(0, 0, 0, 0.18);
+  padding: 8px 10px;
+}
+
+.exercise-category-pill {
+  color: var(--text-primary);
+  background: var(--bg-input);
+  border-radius: 4px;
+}
+
+.card {
+  border-radius: var(--radius-md);
+}
+
+/* ---------- Barra allenamento attivo: la piastra rossa ---------- */
+.active-workout-header {
+  background: var(--red);
+  border: none;
+  border-radius: var(--radius-md);
+  color: #fff;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45), inset 0 -3px 0 var(--red-deep);
+}
+
+.workout-live-title {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.05;
+  color: #fff;
+}
+
+.workout-stats-pill {
+  background: rgba(0, 0, 0, 0.22);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 600;
+  border-radius: 4px;
+}
+
+.workout-timer-box {
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.workout-timer-box svg {
+  display: none;
+}
+
+.btn-finish-compact,
+.btn-success {
+  background: var(--text-primary);
+  color: var(--red-deep);
+  font-weight: 700;
+  box-shadow: none;
+}
+
+.btn-finish-compact:active {
+  background: #fff;
+}
+
+.workout-edit-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: transparent;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.workout-edit-btn.active {
+  background: #fff;
+  color: var(--red);
+  border-color: #fff;
+}
+
+.workout-live-title { cursor: default; }
+body:has(.workout-edit-btn.active) .workout-live-title {
+  cursor: pointer;
+  text-decoration: underline dotted rgba(255, 255, 255, 0.6);
+  text-underline-offset: 4px;
+}
+
+/* Banner modalità modifica */
+.workout-edit-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border: 1px dashed var(--red);
+  border-radius: var(--radius-md);
+  background: var(--red-wash);
+}
+
+.workout-edit-banner strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.workout-edit-banner span {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.workout-edit-banner-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.workout-edit-banner-actions .btn {
+  flex: 1;
+}
+
+.exercise-move-btns {
+  display: flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.exercise-move-btns .icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  color: var(--text-primary);
+}
+
+.exercise-move-btns .icon-btn:disabled {
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+.exercise-box.is-editing {
+  border-style: dashed;
+  border-left-style: solid;
+}
+
+.btn-set-delete {
+  width: 42px;
+  height: 38px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(255, 90, 97, 0.45);
+  background: transparent;
+  color: var(--accent-red);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.btn-set-delete svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 3;
+}
+
+/* ---------- Tabella serie ---------- */
+.sets-grid-header {
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.set-row {
+  border-radius: var(--radius-sm);
+}
+
+.set-row.completed {
+  background-color: var(--red-wash);
+}
+
+.set-num-badge {
+  position: relative;
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.set-row.completed .set-num-badge {
+  color: var(--text-primary);
+}
+
+.set-prev-info {
+  font-size: 0.9rem;
+}
+
+.input-stepper {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 700;
+  height: 40px;
+  border-radius: var(--radius-sm);
+}
+
+.input-stepper:focus {
+  border-color: var(--red);
+  background-color: #3a3133;
+}
+
+.btn-set-check {
+  height: 40px;
+  border: 2px solid var(--border-subtle);
+}
+
+.set-row.completed .btn-set-check {
+  background-color: var(--red);
+  border-color: var(--red);
+  box-shadow: inset 0 -2px 0 var(--red-deep);
+  transform: none;
+}
+
+.set-row.completed .btn-set-check svg {
+  stroke: #fff;
+}
+
+/* Badge record sulla serie: compare appena la spunti */
+.set-pr-slot {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 1px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.set-pr-slot:empty {
+  display: none;
+}
+
+.set-pr-chip {
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 0 2px var(--bg-card);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.set-pr-slot.pop .set-pr-chip {
+  animation: prPop 0.55s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+@keyframes prPop {
+  0% { transform: scale(0) rotate(-30deg); }
+  70% { transform: scale(1.35) rotate(6deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+
+.set-row { position: relative; padding-top: 12px; }
+
+/* ---------- Badge ---------- */
+.pr-badge-weight,
+.pr-badge-volume {
+  background: rgba(242, 183, 5, 0.14);
+  color: var(--gold);
+  border: 1px solid rgba(242, 183, 5, 0.4);
+}
+
+.brand-badge-panatta {
+  background: var(--red) !important;
+  color: #fff !important;
+  border-color: var(--red) !important;
+}
+
+/* ---------- Navigazione ---------- */
+.bottom-nav {
+  background-color: rgba(22, 19, 20, 0.97);
+}
+
+.nav-item.active {
+  color: var(--text-primary);
+}
+
+.nav-item.active svg {
+  stroke: var(--red);
+}
+
+.nav-item.active::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 28%;
+  right: 28%;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--red);
+}
+
+.nav-label {
+  font-size: 0.76rem;
+}
+
+.nav-badge-dot {
+  background-color: var(--red);
+  box-shadow: 0 0 0 2px var(--bg-app);
+}
+
+/* ---------- Filtri, statistiche, toast ---------- */
+.filter-chip {
+  border-radius: 4px;
+}
+
+.filter-chip.active,
+.filter-chip-panatta.active {
+  background-color: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
+
+.stat-box-val {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+
+.toast-msg {
+  background-color: #241e1f;
+  color: var(--text-primary);
+  border: 1px solid var(--red);
+  border-radius: var(--radius-sm);
+}
+
+/* ---------- Timer di recupero ---------- */
+.rest-timer-bar {
+  background-color: #241e1f;
+  border: 1px solid var(--red);
+  border-radius: var(--radius-md);
+}
+
+.timer-progress-fill {
+  background-color: var(--red);
+}
+
+.timer-time {
+  font-family: var(--font-display);
+  font-size: 1.8rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.rest-timer-bar.timer-done {
+  background-color: var(--red);
+  border-color: var(--red);
+  animation: restDonePulseRed 0.9s ease-in-out 3;
+}
+
+.rest-timer-bar.timer-done .timer-title,
+.rest-timer-bar.timer-done .timer-time {
+  color: #fff;
+}
+
+.rest-timer-bar.timer-done .timer-btn-ok {
+  background: #fff;
+  color: var(--red-deep);
+  border-color: #fff;
+}
+
+@keyframes restDonePulseRed {
+  0%, 100% { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6); }
+  50% { box-shadow: 0 0 0 5px rgba(227, 38, 47, 0.45), 0 8px 24px rgba(0, 0, 0, 0.6); }
+}
+
+.rest-done-flash {
+  box-shadow: inset 0 0 0 5px rgba(227, 38, 47, 0.95), inset 0 0 70px rgba(227, 38, 47, 0.4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .set-pr-slot.pop .set-pr-chip { animation: none; }
+  .rest-timer-bar.timer-done { animation: none; }
+}
+
+/* Barra allenamento: nome sopra, tempo e serie sotto; azioni a destra */
+.workout-live-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.workout-live-meta .workout-stats-pill {
+  white-space: nowrap;
+}
+
+.workout-live-title {
+  margin-bottom: 0;
+}
+
+/* Badge record: sotto al numero della serie, dentro la riga */
+.set-row {
+  padding-top: 8px;
+}
+
+.set-num-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  line-height: 1;
+}
+
+.set-pr-slot {
+  position: static;
+  transform: none;
+}
+
+.set-pr-chip {
+  width: 17px;
+  height: 17px;
+  font-size: 10px;
+  background: #2b2416;
+  box-shadow: inset 0 0 0 1.5px var(--gold);
+}
+
+/* Riga 1: nome scheda a tutta larghezza. Riga 2: tempo + serie a sinistra, Modifica e Termina a destra */
+.workout-live-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "title title"
+    "meta actions";
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 4px;
+}
+
+.workout-live-info { display: contents; }
+.workout-live-title { grid-area: title; }
+.workout-live-meta { grid-area: meta; min-width: 0; margin-top: 0; }
+.workout-live-actions { grid-area: actions; }
+
+.workout-live-meta .workout-stats-pill {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+input[type="checkbox"] {
+  accent-color: var(--red);
+}
+
+.workout-timer-box { font-size: 1.45rem; }
+.workout-live-meta { gap: 8px; }
+.workout-live-meta .workout-stats-pill { font-size: 0.85rem; padding: 3px 7px; }
+.workout-live-actions { gap: 6px; }
+.workout-edit-btn { width: 36px; height: 36px; }
+.btn-finish-compact { padding: 8px 11px; }

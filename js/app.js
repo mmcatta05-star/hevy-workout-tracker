@@ -482,7 +482,8 @@ const App = {
    * Genera i badge PR (💪 Carico Max e 🏅 Miglior Serie) per un esercizio
    */
   generatePRBadgesHtml(exerciseName, sets = [], exIdx = null) {
-    const prs = Store.checkExercisePRs(exerciseName, sets);
+    // Contano solo le serie spuntate: il record "nasce" quando la serie è finita
+    const prs = Store.checkExercisePRs(exerciseName, (sets || []).filter(s => s.completed));
     let badges = [];
 
     if (prs.isMaxWeightPR) {
@@ -496,7 +497,7 @@ const App = {
     if (prs.isMaxVolumePR) {
       badges.push(`
         <span class="pr-badge pr-badge-volume" onclick="App.showPRToast('volume', '${this.escapeHtml(exerciseName)}', ${prs.currentMaxVolume}, ${prs.prevMaxVolume})" title="Record Miglior Serie (kg × reps): ${prs.currentMaxVolume} kg (Precedente: ${prs.prevMaxVolume} kg)">
-          🏅 <span class="pr-badge-text">Record ${prs.currentMaxVolume}kg</span>
+          ⭐ <span class="pr-badge-text">Record ${prs.currentMaxVolume}kg</span>
         </span>
       `);
     }
@@ -505,11 +506,71 @@ const App = {
     return `<div class="pr-badges-wrap" ${idAttr}>${badges.join("")}</div>`;
   },
 
+  /**
+   * Individua quali serie COMPLETATE hanno battuto un record storico:
+   *  💪 = carico più alto di sempre, ⭐ = miglior serie (kg × reps) di sempre.
+   * Il badge va sulla migliore serie della sessione che supera il record.
+   */
+  getSetPRFlags(ex) {
+    const flags = {};
+    if (!ex || !Array.isArray(ex.sets)) return flags;
+    const hist = Store.getHistoricalRecordsForExercise(ex.name);
+    if (!hist.hasHistory) return flags;
+    let bestW = -1, bestWIdx = -1, bestV = -1, bestVIdx = -1;
+    ex.sets.forEach((s, i) => {
+      if (!s.completed) return;
+      const w = Number(s.weight) || 0;
+      const v = w * (Number(s.reps) || 0);
+      if (w > bestW) { bestW = w; bestWIdx = i; }
+      if (v > bestV) { bestV = v; bestVIdx = i; }
+    });
+    if (bestWIdx >= 0 && hist.allTimeMaxWeight > 0 && bestW > hist.allTimeMaxWeight) {
+      flags[bestWIdx] = Object.assign(flags[bestWIdx] || {}, { weight: true, value: bestW, prev: hist.allTimeMaxWeight });
+    }
+    if (bestVIdx >= 0 && hist.allTimeMaxSetVolume > 0 && bestV > hist.allTimeMaxSetVolume) {
+      flags[bestVIdx] = Object.assign(flags[bestVIdx] || {}, { volume: true, volValue: bestV, volPrev: hist.allTimeMaxSetVolume });
+    }
+    return flags;
+  },
+
+  setPRChipsHtml(flag) {
+    if (!flag) return "";
+    let html = "";
+    if (flag.weight) html += `<span class="set-pr-chip set-pr-weight" title="Record di carico: ${flag.value} kg (prima ${flag.prev} kg)">💪</span>`;
+    if (flag.volume) html += `<span class="set-pr-chip set-pr-volume" title="Miglior serie di sempre: ${flag.volValue} kg×reps (prima ${flag.volPrev})">⭐</span>`;
+    return html;
+  },
+
+  /** Aggiorna i badge sulle righe delle serie; ritorna true se è comparso un record sulla serie indicata */
+  updateSetPRChips(exIdx, justCompletedIdx = null) {
+    const ex = this.activeWorkout && this.activeWorkout.exercises[exIdx];
+    if (!ex) return false;
+    const flags = this.getSetPRFlags(ex);
+    let newOnTarget = false;
+    ex.sets.forEach((s, sIdx) => {
+      const slot = document.getElementById(`set-pr-${exIdx}-${sIdx}`);
+      if (!slot) return;
+      const before = slot.dataset.pr || "";
+      const f = flags[sIdx];
+      const after = f ? `${f.weight ? "w" : ""}${f.volume ? "v" : ""}` : "";
+      if (before === after) return;
+      slot.dataset.pr = after;
+      slot.innerHTML = this.setPRChipsHtml(f);
+      if (after && after.length > before.length) {
+        slot.classList.remove("pop");
+        void slot.offsetWidth;
+        slot.classList.add("pop");
+        if (sIdx === justCompletedIdx) newOnTarget = true;
+      }
+    });
+    return newOnTarget;
+  },
+
   showPRToast(type, exerciseName, current, prev) {
     if (type === "weight") {
       this.showToast(`💪 RECORD CARICO MAX su ${exerciseName}: ${current} kg! (Superato il precedente record di ${prev} kg)`);
     } else {
-      this.showToast(`🏅 RECORD MIGLIOR SERIE (kg × reps) su ${exerciseName}: ${current} kg! (Superato il precedente record di ${prev} kg)`);
+      this.showToast(`⭐ RECORD MIGLIOR SERIE (kg × reps) su ${exerciseName}: ${current} kg! (Superato il precedente record di ${prev} kg)`);
     }
   },
 
@@ -546,7 +607,7 @@ const App = {
     });
 
     if (statsEl) {
-      statsEl.textContent = `${totalCompletedSets}/${totalAllSets} serie • ${totalVolume.toLocaleString("it-IT")} kg`;
+      statsEl.textContent = `${totalCompletedSets}/${totalAllSets} • ${totalVolume.toLocaleString("it-IT")} kg`;
     }
 
     if (!listEl) return;
@@ -560,7 +621,19 @@ const App = {
       return;
     }
 
-    listEl.innerHTML = this.activeWorkout.exercises.map((ex, exIdx) => {
+    const editBanner = this.workoutEditMode ? `
+      <div class="workout-edit-banner">
+        <div>
+          <strong>Stai modificando la scheda</strong>
+          <span>Riordina gli esercizi, elimina serie, cambia i recuperi. Tocca il nome in alto per rinominarla.</span>
+        </div>
+        <div class="workout-edit-banner-actions">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="App.saveActiveToRoutine()">Salva nella scheda</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="App.toggleWorkoutEditMode(false)">Fine</button>
+        </div>
+      </div>` : "";
+
+    listEl.innerHTML = editBanner + this.activeWorkout.exercises.map((ex, exIdx) => {
       const lastSessionInfo = Store.getLastSessionForExercise(ex.name);
       const lastSetsText = (lastSessionInfo && lastSessionInfo.exercise && lastSessionInfo.exercise.sets)
         ? lastSessionInfo.exercise.sets.filter(s => s.completed)
@@ -571,14 +644,35 @@ const App = {
       const exMeta = this.getExerciseMeta(ex.name);
       const brandBadge = this.brandBadgeHtml(exMeta && exMeta.brand);
       const prBadgesHtml = this.generatePRBadgesHtml(ex.name, ex.sets, exIdx);
+      const setFlags = this.getSetPRFlags(ex);
+      const editing = !!this.workoutEditMode;
+      const isFirst = exIdx === 0;
+      const isLast = exIdx === this.activeWorkout.exercises.length - 1;
 
       const setsRows = (ex.sets || []).map((s, sIdx) => {
         const prevSet = lastSetsText[sIdx];
         const prevLabel = prevSet ? `${prevSet.weight}kg × ${prevSet.reps}` : "-";
+        const f = setFlags[sIdx];
+        const prCode = f ? `${f.weight ? "w" : ""}${f.volume ? "v" : ""}` : "";
+
+        const actionCell = editing
+          ? `<button type="button" class="btn-set-delete" onclick="App.removeSetFromActive(${exIdx}, ${sIdx})" aria-label="Elimina serie ${sIdx + 1}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="6" y1="12" x2="18" y2="12"></line></svg>
+              </button>`
+          : `<button type="button" class="btn-set-check" 
+                onclick="App.toggleSetCompletion(${exIdx}, ${sIdx})" 
+                aria-label="Segna serie completata">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </button>`;
 
         return `
           <div class="set-row ${s.completed ? 'completed' : ''}" id="row-${exIdx}-${sIdx}">
-            <div class="set-num-badge">${s.setNumber || sIdx + 1}</div>
+            <div class="set-num-badge">
+              <span class="set-num">${sIdx + 1}</span>
+              <span class="set-pr-slot" id="set-pr-${exIdx}-${sIdx}" data-pr="${prCode}">${this.setPRChipsHtml(f)}</span>
+            </div>
             <div class="set-prev-info" title="Prestazione sessione precedente">${prevLabel}</div>
             <div>
               <input type="number" inputmode="decimal" class="input-stepper" 
@@ -593,20 +687,14 @@ const App = {
                 aria-label="Ripetizioni">
             </div>
             <div>
-              <button type="button" class="btn-set-check" 
-                onclick="App.toggleSetCompletion(${exIdx}, ${sIdx})" 
-                aria-label="Segna serie completata">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                  <polyline points="20 6 9 17 4 12"></polyline>
-                </svg>
-              </button>
+              ${actionCell}
             </div>
           </div>
         `;
       }).join("");
 
       return `
-        <div class="exercise-box" data-exercise-index="${exIdx}">
+        <div class="exercise-box ${editing ? 'is-editing' : ''}" data-exercise-index="${exIdx}">
           
           <!-- Intestazione con Miniatura Anatomica SVG e Badge PR -->
           <div class="exercise-header">
@@ -618,6 +706,15 @@ const App = {
               <div class="exercise-header-details">
                 <div class="exercise-title-line">
                   <h3 class="exercise-title">${this.escapeHtml(ex.name)}</h3>
+                  ${editing ? `
+                  <div class="exercise-move-btns">
+                    <button class="icon-btn" ${isFirst ? "disabled" : ""} onclick="App.moveActiveExercise(${exIdx}, -1)" title="Sposta su" aria-label="Sposta esercizio su">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="18 15 12 9 6 15"></polyline></svg>
+                    </button>
+                    <button class="icon-btn" ${isLast ? "disabled" : ""} onclick="App.moveActiveExercise(${exIdx}, 1)" title="Sposta giù" aria-label="Sposta esercizio giù">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                    </button>
+                  </div>` : ""}
                   <button class="icon-btn" style="color: var(--text-muted); width: 32px; height: 32px;" onclick="App.removeExerciseFromActive(${exIdx})" title="Rimuovi Esercizio">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                   </button>
@@ -667,6 +764,125 @@ const App = {
         </div>
       `;
     }).join("");
+
+    const editBtn = document.getElementById("btn-toggle-workout-edit");
+    if (editBtn) {
+      editBtn.classList.toggle("active", !!this.workoutEditMode);
+      editBtn.setAttribute("aria-pressed", this.workoutEditMode ? "true" : "false");
+    }
+  },
+
+  // ---------- Modifica della scheda durante l'allenamento ----------
+  toggleWorkoutEditMode(force) {
+    if (!this.activeWorkout) return;
+    this.workoutEditMode = typeof force === "boolean" ? force : !this.workoutEditMode;
+    this.renderActiveWorkout();
+    if (this.workoutEditMode) {
+      const list = document.getElementById("active-exercises-list");
+      if (list) list.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  },
+
+  moveActiveExercise(exIdx, dir) {
+    if (!this.activeWorkout) return;
+    const list = this.activeWorkout.exercises;
+    const to = exIdx + dir;
+    if (to < 0 || to >= list.length) return;
+    const [item] = list.splice(exIdx, 1);
+    list.splice(to, 0, item);
+    Store.saveActiveWorkout(this.activeWorkout);
+    this.renderActiveWorkout();
+  },
+
+  removeSetFromActive(exIdx, sIdx) {
+    const ex = this.activeWorkout && this.activeWorkout.exercises[exIdx];
+    if (!ex || !ex.sets[sIdx]) return;
+    if (ex.sets.length === 1) {
+      this.removeExerciseFromActive(exIdx);
+      return;
+    }
+    ex.sets.splice(sIdx, 1);
+    ex.sets.forEach((s, i) => { s.setNumber = i + 1; });
+    Store.saveActiveWorkout(this.activeWorkout);
+    this.renderActiveWorkout();
+    this.updateActiveHeaderStats();
+  },
+
+  renameActiveWorkout() {
+    if (!this.activeWorkout) return;
+    const res = prompt("Nome della scheda:", this.activeWorkout.routineName || "");
+    if (res === null) return;
+    const name = res.trim().slice(0, 80);
+    if (!name) return;
+    this.activeWorkout.routineName = name;
+    Store.saveActiveWorkout(this.activeWorkout);
+    this.renderActiveWorkout();
+  },
+
+  /** Converte gli esercizi dell'allenamento in corso nel formato scheda */
+  activeExercisesAsRoutine(existingRoutine = null, keepOldLoads = false) {
+    const stamp = Date.now();
+    return (this.activeWorkout.exercises || []).map((ex, i) => {
+      const old = existingRoutine && (existingRoutine.exercises || []).find(e => e.name === ex.name);
+      return {
+        id: old ? old.id : `ex_${stamp}_${i}`,
+        name: ex.name,
+        notes: ex.notes || "",
+        restSeconds: ex.restSeconds || 90,
+        sets: (ex.sets || []).map((s, sIdx) => {
+          // Se non si vogliono aggiornare i carichi, le serie già presenti mantengono i valori della scheda
+          const oldSet = keepOldLoads && old && old.sets ? old.sets[sIdx] : null;
+          return oldSet
+            ? { weight: Number(oldSet.weight) || 0, reps: Number(oldSet.reps) || 0 }
+            : { weight: Number(s.weight) || 0, reps: Number(s.reps) || 0 };
+        })
+      };
+    });
+  },
+
+  /** true se esercizi, ordine, numero serie, recuperi, note o nome differiscono dalla scheda salvata */
+  hasStructuralChanges() {
+    if (!this.activeWorkout) return false;
+    const routine = this.activeWorkout.routineId ? Store.getRoutineById(this.activeWorkout.routineId) : null;
+    if (!routine) return (this.activeWorkout.exercises || []).length > 0;
+    if ((routine.name || "") !== (this.activeWorkout.routineName || "")) return true;
+    const a = this.activeWorkout.exercises || [];
+    const b = routine.exercises || [];
+    if (a.length !== b.length) return true;
+    return a.some((ex, i) =>
+      ex.name !== b[i].name ||
+      (ex.sets || []).length !== (b[i].sets || []).length ||
+      (ex.restSeconds || 90) !== (b[i].restSeconds || 90) ||
+      (ex.notes || "") !== (b[i].notes || "")
+    );
+  },
+
+  /** Salva la struttura attuale dell'allenamento nella scheda (o in una nuova scheda) */
+  saveActiveToRoutine(silent = false, keepOldLoads = false) {
+    if (!this.activeWorkout) return null;
+    let routine = this.activeWorkout.routineId ? Store.getRoutineById(this.activeWorkout.routineId) : null;
+    if (routine) {
+      routine.name = this.activeWorkout.routineName || routine.name;
+      routine.exercises = this.activeExercisesAsRoutine(routine, keepOldLoads);
+      routine.updatedAt = new Date().toISOString();
+    } else {
+      routine = {
+        id: "routine_" + Date.now(),
+        name: this.activeWorkout.routineName && this.activeWorkout.routineName !== "Sessione Libera"
+          ? this.activeWorkout.routineName
+          : `Scheda del ${new Date().toLocaleDateString("it-IT", { day: "numeric", month: "short" })}`,
+        description: "Creata durante un allenamento",
+        updatedAt: new Date().toISOString(),
+        exercises: this.activeExercisesAsRoutine(null)
+      };
+      this.activeWorkout.routineId = routine.id;
+      this.activeWorkout.routineName = routine.name;
+      Store.saveActiveWorkout(this.activeWorkout);
+    }
+    Store.saveRoutine(routine);
+    if (typeof ChartsManager !== "undefined") ChartsManager.populateSelectors();
+    if (!silent) this.showToast(`Scheda "${routine.name}" aggiornata.`);
+    return routine;
   },
 
   handleSetInputChange(exIdx, sIdx, field, val) {
@@ -677,14 +893,17 @@ const App = {
       set[field] = Number(val) || 0;
       Store.saveActiveWorkout(this.activeWorkout);
       this.updateActiveHeaderStats();
-      this.updateExercisePRsRealtime(exIdx);
+      if (set.completed) {
+        this.updateSetPRChips(exIdx);
+        this.updateExercisePRsRealtime(exIdx, true);
+      }
     }
   },
 
   /**
    * Aggiorna in tempo reale i badge PR 💪 e 🏅 senza rigenerare l'intero DOM dell'esercizio
    */
-  updateExercisePRsRealtime(exIdx) {
+  updateExercisePRsRealtime(exIdx, silent = false) {
     if (!this.activeWorkout || !this.activeWorkout.exercises[exIdx]) return;
     const ex = this.activeWorkout.exercises[exIdx];
     const slotEl = document.getElementById(`pr-slot-${exIdx}`);
@@ -694,7 +913,7 @@ const App = {
       const newBadgesCount = slotEl.querySelectorAll(".pr-badge").length;
       
       // Se è comparso un nuovo badge PR per la prima volta
-      if (newBadgesCount > prevBadgesCount) {
+      if (newBadgesCount > prevBadgesCount && !silent) {
         if ("vibrate" in navigator) {
           navigator.vibrate([40, 60, 80]);
         }
@@ -736,12 +955,6 @@ const App = {
       navigator.vibrate(20);
     }
 
-    if (set.completed) {
-      const restSec = ex.restSeconds || 90;
-      RestTimer.start(restSec, ex.name);
-      this.showToast(`Serie completata! Recupero: ${restSec}s`);
-    }
-
     const rowEl = document.getElementById(`row-${exIdx}-${sIdx}`);
     if (rowEl) {
       if (set.completed) {
@@ -751,7 +964,23 @@ const App = {
       }
     }
     this.updateActiveHeaderStats();
-    this.updateExercisePRsRealtime(exIdx);
+
+    // Badge 💪 / ⭐ accanto alla serie appena spuntata, insieme al timer di recupero
+    const isNewRecord = this.updateSetPRChips(exIdx, set.completed ? sIdx : null);
+    this.updateExercisePRsRealtime(exIdx, true);
+
+    if (set.completed) {
+      const restSec = ex.restSeconds || 90;
+      RestTimer.start(restSec, ex.name);
+      if (isNewRecord) {
+        const f = this.getSetPRFlags(ex)[sIdx] || {};
+        const what = f.weight ? `💪 Record di carico: ${f.value} kg` : `⭐ Miglior serie di sempre`;
+        this.showToast(`${what}! Recupero: ${restSec}s`);
+        if ("vibrate" in navigator) navigator.vibrate([40, 60, 120]);
+      } else {
+        this.showToast(`Serie completata! Recupero: ${restSec}s`);
+      }
+    }
   },
 
   updateActiveHeaderStats() {
@@ -771,7 +1000,7 @@ const App = {
 
     const statsEl = document.getElementById("active-summary-stats");
     if (statsEl) {
-      statsEl.textContent = `${totalCompleted}/${totalSets} serie • ${totalVolume.toLocaleString("it-IT")} kg`;
+      statsEl.textContent = `${totalCompleted}/${totalSets} • ${totalVolume.toLocaleString("it-IT")} kg`;
     }
   },
 
@@ -871,12 +1100,12 @@ const App = {
     // Raccoglie tutti i record personali battuti
     const newPRs = [];
     exercisesData.forEach(ex => {
-      const prs = Store.checkExercisePRs(ex.name, ex.sets);
+      const prs = Store.checkExercisePRs(ex.name, ex.sets.filter(s => s.completed));
       if (prs.isMaxWeightPR) {
         newPRs.push(`💪 ${ex.name}: Nuovo record di carico ${prs.currentMaxWeight} kg (prec: ${prs.prevMaxWeight} kg)!`);
       }
       if (prs.isMaxVolumePR) {
-        newPRs.push(`🏅 ${ex.name}: Nuovo record serie ${prs.currentMaxVolume} kg (prec: ${prs.prevMaxVolume} kg)!`);
+        newPRs.push(`⭐ ${ex.name}: Nuovo record serie ${prs.currentMaxVolume} kg (prec: ${prs.prevMaxVolume} kg)!`);
       }
     });
 
@@ -915,6 +1144,22 @@ const App = {
       }
     }
 
+    // Opzione per salvare nella scheda le modifiche fatte durante l'allenamento
+    const structWrap = document.getElementById("summary-structure-wrap");
+    const structChk = document.getElementById("chk-update-routine-structure");
+    const structLbl = document.getElementById("summary-structure-label");
+    const changed = this.hasStructuralChanges();
+    if (structWrap && structChk) {
+      const hasRoutine = !!(this.activeWorkout.routineId && Store.getRoutineById(this.activeWorkout.routineId));
+      structWrap.style.display = changed ? "flex" : "none";
+      structChk.checked = changed && hasRoutine;
+      if (structLbl) {
+        structLbl.textContent = hasRoutine
+          ? `Salva nella scheda "${this.activeWorkout.routineName}" le modifiche di oggi (esercizi, ordine, serie, recuperi)`
+          : `Salva questo allenamento come nuova scheda`;
+      }
+    }
+
     const modal = document.getElementById("modal-workout-summary");
     if (modal) modal.classList.add("open");
   },
@@ -924,8 +1169,21 @@ const App = {
 
     const chkUpdate = document.getElementById("chk-update-routine-loads");
     const shouldUpdate = chkUpdate ? chkUpdate.checked : true;
+    const structChk = document.getElementById("chk-update-routine-structure");
+    const structWrap = document.getElementById("summary-structure-wrap");
+    const saveStructure = !!(structChk && structChk.checked && structWrap && structWrap.style.display !== "none");
 
-    Store.saveWorkoutSession(this.finishSummaryData, shouldUpdate);
+    if (saveStructure && this.activeWorkout) {
+      // La struttura salvata include già i carichi di oggi (se richiesti): niente doppio aggiornamento
+      const routine = this.saveActiveToRoutine(true, !shouldUpdate);
+      if (routine) {
+        this.finishSummaryData.routineId = routine.id;
+        this.finishSummaryData.routineName = routine.name;
+      }
+    }
+
+    Store.saveWorkoutSession(this.finishSummaryData, shouldUpdate && !saveStructure);
+    this.workoutEditMode = false;
 
     if (this.workoutTimerInterval) clearInterval(this.workoutTimerInterval);
     RestTimer.stop();
@@ -1247,10 +1505,10 @@ const App = {
         const mGroup = detectMuscleGroup(ex.name);
         
         // Calcola se questo esercizio ha avuto un PR in questa sessione
-        const prs = Store.checkExercisePRs(ex.name, ex.sets, item.id);
+        const prs = Store.checkExercisePRs(ex.name, (ex.sets || []).filter(s => s.completed), item.id);
         const prBadges = [];
         if (prs.isMaxWeightPR) prBadges.push(`<span class="pr-badge pr-badge-weight" style="font-size: 0.65rem; padding: 1px 6px;">💪 PR ${prs.currentMaxWeight}kg</span>`);
-        if (prs.isMaxVolumePR) prBadges.push(`<span class="pr-badge pr-badge-volume" style="font-size: 0.65rem; padding: 1px 6px;">🏅 Record ${prs.currentMaxVolume}kg</span>`);
+        if (prs.isMaxVolumePR) prBadges.push(`<span class="pr-badge pr-badge-volume" style="font-size: 0.65rem; padding: 1px 6px;">⭐ Record ${prs.currentMaxVolume}kg</span>`);
 
         return `
           <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 0.82rem; border-bottom: 1px solid rgba(255,255,255,0.04); padding-bottom: 6px;">
@@ -1356,6 +1614,11 @@ const App = {
     if (btnFinish) {
       btnFinish.addEventListener("click", () => this.finishActiveWorkout());
     }
+
+    const btnEdit = document.getElementById("btn-toggle-workout-edit");
+    if (btnEdit) btnEdit.addEventListener("click", () => this.toggleWorkoutEditMode());
+    const titleEl = document.getElementById("active-routine-name");
+    if (titleEl) titleEl.addEventListener("click", () => { if (this.workoutEditMode) this.renameActiveWorkout(); });
 
     const btnCancel = document.getElementById("btn-cancel-workout");
     if (btnCancel) {

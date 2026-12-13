@@ -11,49 +11,49 @@ const Anatomy = {
       primary: "Gran Pettorale (Fascio Clavicolare e Sternocostale), Piccolo Pettorale",
       secondary: "Deltoide Anteriore, Tricipite Brachiale, Dentato Anteriore",
       tips: "Mantieni l'arco fisiologico, le scapole addotte e i gomiti a circa 45-75° rispetto al busto per massimizzare il reclutamento pettorale.",
-      color: "#3b82f6"
+      color: "#e3262f"
     },
     "Schiena": {
       name: "Schiena & Dorso (Back)",
       primary: "Gran Dorsale, Trapezio (Fascio Medio e Inferiore), Grande e Piccolo Romboide",
       secondary: "Bicipite Brachiale, Brachioradiale, Deltoide Posteriore, Erettori Spinali",
       tips: "Inizia ogni tirata deprimendo e adducendo le scapole prima di flettere i gomiti per non scaricare la tensione solo sulle braccia.",
-      color: "#3b82f6"
+      color: "#e3262f"
     },
     "Spalle": {
       name: "Spalle & Deltoidi (Shoulders)",
       primary: "Deltoide Anteriore, Deltoide Laterale, Deltoide Posteriore",
       secondary: "Trapezio Superiore, Tricipite Brachiale, Cuffia dei Rotatori (Sovraspinato)",
       tips: "Nelle alzate laterali, mantieni il piano scapolare (circa 30° in avanti rispetto alla linea frontale pura) per evitare impingement subacromiale.",
-      color: "#3b82f6"
+      color: "#e3262f"
     },
     "Gambe": {
       name: "Gambe & Glutei (Legs)",
       primary: "Quadricipiti (Retto Femorale, Vasti), Glutei, Femorali (Bicipite Femorale), Polpacci",
       secondary: "Adduttori, Abduttori, Core / Erettori Spinali",
       tips: "Spingi forte con tutta la pianta del piede concentrandoti sull'estensione contemporanea di anca e ginocchio con ginocchia stabili.",
-      color: "#3b82f6"
+      color: "#e3262f"
     },
     "Bicipiti": {
       name: "Bicipiti (Biceps)",
       primary: "Bicipite Brachiale (Capo Lungo e Capo Breve), Brachiale Anteriore",
       secondary: "Brachioradiale, Pronatore Rotondo, Flessori dell'Avambraccio",
       tips: "Evita di oscillare col busto. Supina completamente il polso verso l'esterno nella fase di picco di contrazione per stimolare il capo breve.",
-      color: "#3b82f6"
+      color: "#e3262f"
     },
     "Tricipiti": {
       name: "Tricipiti (Triceps)",
       primary: "Tricipite Brachiale (Capo Laterale, Capo Mediale e Capo Lungo)",
       secondary: "Anconeo, Pettorali, Deltoide Anteriore",
       tips: "Per enfatizzare il capo lungo esegui estensioni sopra la testa in massimo allungamento; per il capo laterale usa spinte verso il basso (pushdown).",
-      color: "#3b82f6"
+      color: "#e3262f"
     },
     "Addome": {
       name: "Addome & Core (Abs)",
       primary: "Retto dell'Addome, Obliquo Esterno, Obliquo Interno, Trasverso",
       secondary: "Flessori dell'Anca (Ileo-Psoas), Dentato Anteriore, Diaframma",
       tips: "Espira completamente durante la massima contrazione addominale e concentrati sull'avvicinamento dello sterno al pube.",
-      color: "#3b82f6"
+      color: "#e3262f"
     }
   },
 
@@ -76,10 +76,10 @@ const Anatomy = {
     const isTriceps = group === "Tricipiti";
     const isAbs = group === "Addome";
 
-    const baseFill = "#27272a";
-    const baseStroke = "#3f3f46";
-    const activeFill = "#3b82f6";
-    const activeStroke = "#60a5fa";
+    const baseFill = "#3a3133";
+    const baseStroke = "#4a3f41";
+    const activeFill = "#e3262f";
+    const activeStroke = "#ff5a61";
     const activeGlow = "filter='url(#glowBlue)'";
 
     return `
@@ -92,7 +92,7 @@ const Anatomy = {
         </defs>
 
         <!-- Sfondo Dark Card -->
-        <rect width="100" height="120" rx="8" fill="#141417" stroke="#27272a" stroke-width="1.5" />
+        <rect width="100" height="120" rx="8" fill="#1b1718" stroke="#3a3133" stroke-width="1.5" />
 
         <!-- Silhouette Corpo Umano Anatomico -->
         <g stroke-linecap="round" stroke-linejoin="round">
@@ -261,7 +261,7 @@ const Anatomy = {
               <div id="anatomy-modal-secondary" style="font-size: 0.85rem; color: var(--text-secondary);">-</div>
             </div>
 
-            <div class="card" style="text-align: left; background: rgba(59, 130, 246, 0.08); border-color: rgba(59, 130, 246, 0.25);">
+            <div class="card" style="text-align: left; background: rgba(227, 38, 47, 0.08); border-color: rgba(227, 38, 47, 0.25);">
               <div style="font-size: 0.72rem; color: var(--accent-blue); font-weight: 700; text-transform: uppercase; margin-bottom: 4px;">💡 Consiglio di Attivazione</div>
               <div id="anatomy-modal-tips" style="font-size: 0.82rem; color: var(--text-secondary); line-height: 1.45;">-</div>
             </div>
@@ -326,13 +326,13 @@ const Anatomy = {
    * Un piccolo marcatore indica il tipo di carico: disco (carico libero) o pacco pesi.
    */
   ICON_COLORS: {
-    bg: "#141417",
-    border: "#27272a",
-    frame: "#52525b",
-    pad: "#3f3f46",
-    body: "#d4d4d8",
-    move: "#60a5fa",
-    accent: "#3b82f6"
+    bg: "#1b1718",
+    border: "#3a3133",
+    frame: "#6b5f61",
+    pad: "#4a3f41",
+    body: "#ece5df",
+    move: "#ff5a61",
+    accent: "#e3262f"
   },
 
   _iconParts() {
@@ -443,7 +443,7 @@ const Anatomy = {
           frame([52, 12], [52, 56]) + frame([44, 44], [44, 56]) +
           head(21, 17) + body([20, 23], [20, 44], [34, 44], [43, 48]) +
           body([20, 27], [12, 32], [27, 33]) + move([28, 28], [28, 38]) +
-          `<line x1="28" y1="33" x2="52" y2="33" stroke="#52525b" stroke-width="1.6" stroke-dasharray="3 2"/>` +
+          `<line x1="28" y1="33" x2="52" y2="33" stroke="#6b5f61" stroke-width="1.6" stroke-dasharray="3 2"/>` +
           arrow(46, 24, 33, 24)
       },
       "high-row": {
@@ -548,7 +548,7 @@ const Anatomy = {
       },
       triceps: {
         svg: frame([30, 4], [50, 4]) + frame([46, 4], [46, 8]) +
-          `<line x1="46" y1="8" x2="38" y2="36" stroke="#52525b" stroke-width="1.6" stroke-dasharray="3 2"/>` +
+          `<line x1="46" y1="8" x2="38" y2="36" stroke="#6b5f61" stroke-width="1.6" stroke-dasharray="3 2"/>` +
           head(24, 10) + body([24, 16], [24, 36], [22, 55]) + body([24, 36], [29, 55]) +
           body([24, 20], [28, 30], [37, 38]) + move([33, 39], [42, 37]) +
           frame([12, 57], [42, 57]) +
@@ -586,10 +586,10 @@ const Anatomy = {
     const x = pos === "br" ? 50 : 50;
     const y = pos === "br" ? 50 : 3;
     if (equipmentType === "plate-loaded") {
-      return `<g><circle cx="${x + 5.5}" cy="${y + 5.5}" r="5" fill="${c.bg}" stroke="#a1a1aa" stroke-width="1.8"/><circle cx="${x + 5.5}" cy="${y + 5.5}" r="1.5" fill="#a1a1aa"/></g>`;
+      return `<g><circle cx="${x + 5.5}" cy="${y + 5.5}" r="5" fill="${c.bg}" stroke="#b8adae" stroke-width="1.8"/><circle cx="${x + 5.5}" cy="${y + 5.5}" r="1.5" fill="#b8adae"/></g>`;
     }
     if (equipmentType === "selectorized") {
-      return `<g fill="#a1a1aa"><rect x="${x + 1}" y="${y + 1}" width="9" height="2.4" rx="1"/><rect x="${x + 1}" y="${y + 4.6}" width="9" height="2.4" rx="1"/><rect x="${x + 1}" y="${y + 8.2}" width="9" height="2.4" rx="1"/></g>`;
+      return `<g fill="#b8adae"><rect x="${x + 1}" y="${y + 1}" width="9" height="2.4" rx="1"/><rect x="${x + 1}" y="${y + 4.6}" width="9" height="2.4" rx="1"/><rect x="${x + 1}" y="${y + 8.2}" width="9" height="2.4" rx="1"/></g>`;
     }
     return "";
   },

@@ -5,8 +5,8 @@
   "start_url": "./index.html",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#09090b",
-  "theme_color": "#09090b",
+  "background_color": "#161314",
+  "theme_color": "#161314",
   "categories": ["fitness", "sports", "lifestyle", "productivity"],
   "icons": [
     {
