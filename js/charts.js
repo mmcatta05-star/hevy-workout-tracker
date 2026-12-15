@@ -163,8 +163,12 @@ const ChartsManager = {
     // Badge suggerimento sovraccarico progressivo
     if (badgeEl) {
       const suggestion = Store.getProgressiveOverloadSuggestion(exerciseName);
-      if (suggestion) {
-        badgeEl.innerHTML = `<span class="badge-progression">⚡ ${suggestion.text}</span>`;
+      if (suggestion && suggestion.action === "increase-load") {
+        badgeEl.innerHTML = `<span class="badge-progression" title="${suggestion.label}">▲ Prossima: ${suggestion.nextWeight} kg</span>`;
+      } else if (suggestion && suggestion.action === "add-reps") {
+        badgeEl.innerHTML = `<span class="badge-neutral" title="${suggestion.label}">+1 rep (${suggestion.setsAtMax}/${suggestion.setsTotal} a ${suggestion.maxRep})</span>`;
+      } else if (suggestion) {
+        badgeEl.innerHTML = `<span class="badge-neutral" title="${suggestion.label}">${suggestion.short}</span>`;
       } else {
         badgeEl.innerHTML = `<span class="badge-neutral">In mantenimento</span>`;
       }

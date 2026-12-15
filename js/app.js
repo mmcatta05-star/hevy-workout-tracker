@@ -292,9 +292,13 @@ const App = {
             </button>
           </div>
           
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px;">
+          <div style="display: grid; grid-template-columns: 0.8fr 0.8fr 1.4fr; gap: 8px; margin-bottom: 10px;">
             <div>
-              <label class="form-label" style="font-size: 0.72rem;">Recupero (secondi)</label>
+              <label class="form-label" style="font-size: 0.72rem;">Rep range</label>
+              <input type="text" inputmode="numeric" class="form-input" style="padding: 6px 8px; font-size: 0.85rem;" value="${this.repRangeText(ex)}" placeholder="6-10" onchange="App.updateEditorExerciseRange(${exIdx}, this)">
+            </div>
+            <div>
+              <label class="form-label" style="font-size: 0.72rem;">Recupero (s)</label>
               <input type="number" class="form-input" style="padding: 6px 8px; font-size: 0.85rem;" value="${ex.restSeconds || 90}" step="15" onchange="App.updateEditorExerciseRest(${exIdx}, this.value)">
             </div>
             <div>
@@ -312,6 +316,66 @@ const App = {
         </div>
       `;
     }).join("");
+  },
+
+  /** Impostazioni: percentuale di salto per gruppo muscolare */
+  renderProgressionSettings() {
+    const el = document.getElementById("progression-settings");
+    if (!el) return;
+    const overrides = Store.getSettings().progressionPct || {};
+    const muscles = Progression.CONFIG.muscles;
+    el.innerHTML = Object.keys(muscles).map(key => {
+      const m = muscles[key];
+      const val = Progression.getPct(key, overrides);
+      return `
+        <label class="prog-setting-row">
+          <span>${this.escapeHtml(m.label)}<small>consigliato ${String(m.min).replace(".", ",")}–${String(m.max).replace(".", ",")}%</small></span>
+          <span class="prog-setting-input"><input type="number" inputmode="decimal" step="0.5" min="0.5" max="20" value="${val}" data-prog-key="${key}">%</span>
+        </label>`;
+    }).join("") + `<button type="button" class="btn btn-secondary btn-sm btn-block mt-2" id="btn-reset-progression">Ripristina valori consigliati</button>`;
+
+    el.querySelectorAll("[data-prog-key]").forEach(input => {
+      input.addEventListener("change", () => {
+        const s = Store.getSettings();
+        s.progressionPct = s.progressionPct || {};
+        const v = Math.round((parseFloat(String(input.value).replace(",", ".")) || 0) * 10) / 10;
+        if (v > 0 && v <= 20) {
+          s.progressionPct[input.dataset.progKey] = v;
+          input.value = v;
+        } else {
+          delete s.progressionPct[input.dataset.progKey];
+          input.value = Progression.getPct(input.dataset.progKey, {});
+        }
+        Store.setSettings(s);
+      });
+    });
+    const reset = document.getElementById("btn-reset-progression");
+    if (reset) reset.addEventListener("click", () => {
+      const s = Store.getSettings();
+      delete s.progressionPct;
+      Store.setSettings(s);
+      this.renderProgressionSettings();
+      this.showToast("Percentuali ripristinate.");
+    });
+  },
+
+  repRangeText(ex) {
+    const r = Progression.normalizeRange(ex && ex.minRep, ex && ex.maxRep);
+    return `${r.min}-${r.max}`;
+  },
+
+  updateEditorExerciseRange(exIdx, input) {
+    const ex = this.currentEditorExercises[exIdx];
+    if (!ex) return;
+    const r = Progression.parseRange(input.value);
+    if (!r) {
+      this.showToast("Scrivi il range come 6-10.");
+      input.value = this.repRangeText(ex);
+      return;
+    }
+    ex.minRep = r.min;
+    ex.maxRep = r.max;
+    input.value = `${r.min}-${r.max}`;
   },
 
   updateEditorExerciseRest(exIdx, val) {
@@ -419,6 +483,8 @@ const App = {
         name: ex.name,
         notes: ex.notes || "",
         restSeconds: ex.restSeconds || 90,
+        minRep: ex.minRep,
+        maxRep: ex.maxRep,
         sets: (ex.sets || []).map((s, idx) => {
           const out = { setNumber: idx + 1, weight: s.weight, reps: s.reps, completed: false };
           if (s.type) out.type = s.type;
@@ -639,7 +705,8 @@ const App = {
         ? lastSessionInfo.exercise.sets.filter(s => s.completed)
         : [];
 
-      const suggestion = Store.getProgressiveOverloadSuggestion(ex.name, ex.sets);
+      const range = Progression.normalizeRange(ex.minRep, ex.maxRep);
+      const suggestion = Store.getProgressiveOverloadSuggestion(ex.name, range);
       const mGroup = detectMuscleGroup(ex.name);
       const exMeta = this.getExerciseMeta(ex.name);
       const brandBadge = this.brandBadgeHtml(exMeta && exMeta.brand);
@@ -726,6 +793,7 @@ const App = {
                   <span style="font-size: 0.75rem; color: var(--text-muted);">
                     Recupero: <strong style="color: var(--accent-blue); cursor: pointer;" onclick="App.editExerciseRest(${exIdx})">${ex.restSeconds || 90}s</strong>
                   </span>
+                  <button type="button" class="chip-btn" onclick="App.editActiveRepRange(${exIdx})" title="Rep range per la doppia progressione">Range ${range.min}–${range.max}</button>
                   ${this.usesPlates(ex.name) ? `<button type="button" class="chip-btn" onclick="App.openPlateCalculator(${exIdx})" title="Quali dischi caricare">◎ Dischi</button>` : ""}
                 </div>
                 ${this.machineNoteHtml(ex.name, exIdx)}
@@ -741,12 +809,7 @@ const App = {
             value="${this.escapeHtml(ex.notes || '')}"
             onchange="App.updateActiveExerciseNotes(${exIdx}, this.value)">
 
-          ${suggestion ? `
-            <div class="exercise-suggestion-banner" onclick="App.applyOverloadSuggestion(${exIdx}, '${suggestion.type}', ${suggestion.value})">
-              <span class="badge-progression">⚡ ${suggestion.text}</span>
-              <span style="font-size: 0.72rem; color: var(--text-secondary); margin-left: 6px;">Tocca per applicare</span>
-            </div>
-          ` : ""}
+          ${suggestion ? this.progressionBannerHtml(suggestion, exIdx, ex) : ""}
 
           <!-- Intestazione Tabella Serie -->
           <div class="sets-grid-header">
@@ -1106,6 +1169,8 @@ const App = {
         name: ex.name,
         notes: ex.notes || "",
         restSeconds: ex.restSeconds || 90,
+        minRep: ex.minRep,
+        maxRep: ex.maxRep,
         sets: (ex.sets || []).map((s, sIdx) => {
           // Se non si vogliono aggiornare i carichi, le serie già presenti mantengono i valori della scheda
           const oldSet = keepOldLoads && old && old.sets ? old.sets[sIdx] : null;
@@ -1132,6 +1197,7 @@ const App = {
       ex.name !== b[i].name ||
       (ex.sets || []).length !== (b[i].sets || []).length ||
       (ex.restSeconds || 90) !== (b[i].restSeconds || 90) ||
+      (ex.minRep || 0) !== (b[i].minRep || 0) || (ex.maxRep || 0) !== (b[i].maxRep || 0) ||
       (ex.notes || "") !== (b[i].notes || "")
     );
   },
@@ -1283,25 +1349,67 @@ const App = {
     }
   },
 
-  applyOverloadSuggestion(exIdx, type, val) {
+  /** Banner con il suggerimento di doppia progressione per l'esercizio */
+  progressionBannerHtml(sug, exIdx, ex) {
+    const tone = sug.action === "increase-load" ? "prog-up" : (sug.action === "hold" ? "prog-hold" : "prog-reps");
+    const icon = sug.action === "increase-load" ? "▲" : (sug.action === "hold" ? "■" : "+1");
+    const applied = !!ex.progressionApplied;
+    const canApply = !(sug.action === "hold" && sug.nextWeight === 0);
+    return `
+      <div class="progression-card ${tone} ${applied ? "is-applied" : ""}">
+        <div class="progression-icon" aria-hidden="true">${icon}</div>
+        <div class="progression-text">
+          <div class="progression-label">${this.escapeHtml(sug.label)}</div>
+          <div class="progression-detail">${this.escapeHtml(sug.detail)} Sforzo assunto: ${this.escapeHtml(Progression.CONFIG.assumedEffort)}.</div>
+        </div>
+        ${canApply ? (applied
+          ? `<span class="progression-applied">✓ Applicato</span>`
+          : `<button type="button" class="btn btn-primary btn-sm" onclick="App.applyOverloadSuggestion(${exIdx})">Applica</button>`) : ""}
+      </div>`;
+  },
+
+  /** Applica il suggerimento: carico e ripetizioni obiettivo sulle serie di lavoro (non riscaldamento) */
+  applyOverloadSuggestion(exIdx) {
     if (!this.activeWorkout || !this.activeWorkout.exercises[exIdx]) return;
     const ex = this.activeWorkout.exercises[exIdx];
-    if (!ex.sets) return;
+    const range = Progression.normalizeRange(ex.minRep, ex.maxRep);
+    const sug = Store.getProgressiveOverloadSuggestion(ex.name, range);
+    if (!sug || !ex.sets) return;
 
-    if (type === "weight") {
-      ex.sets.forEach(s => {
-        s.weight = (Number(s.weight) || 0) + val;
-      });
-      this.showToast(`Incrementato carico di +${val} kg su tutte le serie!`);
-    } else {
-      ex.sets.forEach(s => {
-        s.reps = (Number(s.reps) || 0) + val;
-      });
-      this.showToast(`Aggiunta +${val} rep a ogni serie!`);
-    }
-
+    let i = 0;
+    ex.sets.forEach(s => {
+      if (s.completed || s.type === "warmup" || s.type === "drop") return;
+      if (sug.nextWeight > 0) s.weight = sug.nextWeight;
+      const t = sug.targetReps[Math.min(i, sug.targetReps.length - 1)];
+      if (t) s.reps = t;
+      i++;
+    });
+    ex.progressionApplied = true;
     Store.saveActiveWorkout(this.activeWorkout);
     this.renderActiveWorkout();
+    this.updateActiveHeaderStats();
+    this.showToast(sug.action === "increase-load"
+      ? `Carico aggiornato a ${sug.nextWeight} kg: obiettivo ${sug.targetReps[0]} rep.`
+      : `Obiettivo ripetizioni aggiornato: ${sug.targetReps.join("/")}.`);
+  },
+
+  editActiveRepRange(exIdx) {
+    const ex = this.activeWorkout && this.activeWorkout.exercises[exIdx];
+    if (!ex) return;
+    const cur = Progression.normalizeRange(ex.minRep, ex.maxRep);
+    const res = prompt(`Rep range per "${ex.name}" (es. 6-10):`, `${cur.min}-${cur.max}`);
+    if (res === null) return;
+    const r = Progression.parseRange(res);
+    if (!r) {
+      this.showToast("Scrivi il range come 6-10.");
+      return;
+    }
+    ex.minRep = r.min;
+    ex.maxRep = r.max;
+    ex.progressionApplied = false;
+    Store.saveActiveWorkout(this.activeWorkout);
+    this.renderActiveWorkout();
+    this.showToast(`Range ${r.min}–${r.max} impostato. Salvalo nella scheda a fine allenamento.`);
   },
 
   addSetToActiveExercise(exIdx) {
@@ -1359,6 +1467,8 @@ const App = {
       exercisesData.push({
         name: ex.name,
         notes: ex.notes || "",
+        minRep: ex.minRep,
+        maxRep: ex.maxRep,
         sets: (ex.sets || []).map(s => {
           const out = {
             setNumber: s.setNumber,
@@ -1934,6 +2044,7 @@ const App = {
         if (chkNotify) chkNotify.checked = !!settings.notifyEnabled && ("Notification" in window) && Notification.permission === "granted";
         const note = document.getElementById("haptic-support-note");
         if (note) note.textContent = RestTimer.getHapticSupportNote();
+        this.renderProgressionSettings();
         document.getElementById("modal-settings").classList.add("open");
       });
     }

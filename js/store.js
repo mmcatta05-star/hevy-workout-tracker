@@ -231,49 +231,31 @@ const Store = {
 
   // --- SOVRACCARICO PROGRESSIVO (PROGRESSIVE OVERLOAD) ---
   /**
-   * Logica di progressione automatica:
-   * Se nell'ultima sessione l'utente ha completato tutte le serie target
-   * con il carico previsto, suggeriamo un incremento per la sessione successiva:
-   * - +2.5 kg per i grandi esercizi con bilanciere/macchina
-   * - +1 o +2 reps se il carico era a corpo libero o se si consiglia progressione di volume
+   * Suggerimento di progressione per la prossima sessione (doppia progressione, vedi js/progression.js).
+   * Il rep range arriva dalla scheda/allenamento; altrimenti da quello salvato nell'ultima sessione; altrimenti 6–10.
    */
-  getProgressiveOverloadSuggestion(exerciseName, currentSets = []) {
+  getProgressiveOverloadSuggestion(exerciseName, range = null) {
+    if (typeof Progression === "undefined") return null;
     const lastSession = this.getLastSessionForExercise(exerciseName);
-    if (!lastSession || !lastSession.exercise || !lastSession.exercise.sets) {
-      return null;
-    }
-
-    const pastSets = lastSession.exercise.sets.filter(s => this.isWorkingSet(s));
-    if (pastSets.length === 0) return null;
-
-    // Controlla se tutte le serie sono state completate
-    const allCompleted = pastSets.every(s => s.completed && s.reps > 0 && s.weight !== undefined);
-    if (!allCompleted) return null;
-
-    // Prendi il peso massimo usato nell'ultima sessione
-    const maxWeight = Math.max(...pastSets.map(s => Number(s.weight) || 0));
-    const minReps = Math.min(...pastSets.map(s => Number(s.reps) || 0));
-    const avgReps = pastSets.reduce((sum, s) => sum + (Number(s.reps) || 0), 0) / pastSets.length;
-
-    // Se l'utente ha completato almeno il numero di ripetizioni previste con facilità
-    if (maxWeight > 0) {
-      const increment = maxWeight >= 60 ? 2.5 : 1.25;
-      return {
-        type: "weight",
-        value: increment,
-        text: `Consiglio: +${increment} kg`,
-        detail: `Hai completato tutte le ${pastSets.length} serie a ${maxWeight} kg nell'ultima sessione.`,
-        suggestedWeight: maxWeight + increment
-      };
-    } else {
-      return {
-        type: "reps",
-        value: 1,
-        text: `Consiglio: +1 rep`,
-        detail: `Ottima costanza! Prova ad aggiungere una ripetizione a ogni serie.`,
-        suggestedReps: Math.round(avgReps) + 1
-      };
-    }
+    if (!lastSession || !lastSession.exercise || !lastSession.exercise.sets) return null;
+    const ex = lastSession.exercise;
+    const r = Progression.normalizeRange(
+      range && range.min ? range.min : ex.minRep,
+      range && range.max ? range.max : ex.maxRep
+    );
+    const meta = typeof Anatomy !== "undefined" ? Anatomy.findExerciseMeta(exerciseName) : null;
+    const group = (meta && meta.muscleGroup) || (typeof detectMuscleGroup === "function" ? detectMuscleGroup(exerciseName) : "");
+    const iconType = (meta && meta.iconType) || (typeof Anatomy !== "undefined" ? Anatomy.inferIconType(exerciseName) : "");
+    const muscleKey = Progression.getMuscleKey(group, iconType, exerciseName);
+    const result = Progression.calculateNextProgression({
+      sets: ex.sets,
+      minRep: r.min,
+      maxRep: r.max,
+      muscleKey,
+      pctOverrides: this.getSettings().progressionPct || {}
+    });
+    if (result) result.lastDate = lastSession.date;
+    return result;
   },
 
   // --- TIPI DI SERIE ---

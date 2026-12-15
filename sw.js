@@ -3,7 +3,7 @@
  * Gestisce caching offline per installazione PWA
  */
 
-const CACHE_NAME = "hevy-gym-v8"; // v8: accesso amici con email + password
+const CACHE_NAME = "hevy-gym-v9"; // v9: doppia progressione nel rep range
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
@@ -20,6 +20,7 @@ const ASSETS_TO_CACHE = [
   "./js/store.js",
   "./js/timer.js",
   "./js/charts.js",
+  "./js/progression.js",
   "./js/share.js",
   "./js/cloud-config.js",
   "./js/cloud.js",
